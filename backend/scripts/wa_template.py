@@ -26,7 +26,7 @@ TEMPLATE = {
         {"type": "HEADER", "format": "TEXT", "text": "पाला चेतावनी"},
         {
             "type": "BODY",
-            "text": ("{{1}} जी, आज रात {{3}} में {{2}} की आशंका है। {{4}} के आसपास फसल के पास "
+            "text": ("नमस्ते {{1}} जी, आज रात {{3}} में {{2}} की आशंका है। {{4}} के आसपास फसल के पास "
                      "तापमान लगभग {{5}}°C तक गिर सकता है। क्या करना है, आवाज़ में सुनने के लिए "
                      "नीचे 'सुनें' दबाएं।"),
             "example": {"body_text": [["हरदेव", "भारी पाला", "श्रीगंगानगर", "सुबह 7 बजे", "-2"]]},
@@ -55,10 +55,11 @@ def main():
     if "--status" not in sys.argv:
         r = call("POST", f"{GRAPH}/{waba}/message_templates", token, TEMPLATE)
         err = r.get("error", {})
-        if err and "already exists" not in json.dumps(err, ensure_ascii=False).lower() and err.get("code") != 100:
-            print(f"Template not created: {err.get('message') or err}")
-        elif err:
+        text = json.dumps(err, ensure_ascii=False).lower()
+        if err and ("already" in text or err.get("error_subcode") == 2388024):
             print("Template already exists.")
+        elif err:
+            print(f"Template not created: {err.get('error_user_msg') or err.get('message') or err}")
         else:
             print(f"Template submitted: {r.get('status', '?')}")
     q = urllib.parse.urlencode({"name": NAME, "fields": "name,status,language,rejected_reason"})

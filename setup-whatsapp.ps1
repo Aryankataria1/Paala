@@ -65,4 +65,4 @@ Write-Host "`n==> Last step, in the Meta dashboard (WhatsApp > Configuration > W
 Write-Host "  Callback URL : $hook"
 Write-Host "  Verify token : $verify"
 Write-Host "  Then click 'Manage' and subscribe to the 'messages' field."
-Write-Host "`nTest: send 'नमस्ते' from a recipient phone to the Paala WhatsApp number. It replies with a voice note." -ForegroundColor Green
+Write-Host "`nTest: send 'hi' (or namaste) from a recipient phone to the Paala WhatsApp number. It replies with a voice note." -ForegroundColor Green
