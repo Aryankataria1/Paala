@@ -47,8 +47,12 @@ deployed app**). Then show the **SNS alert email** arriving.
 **Screen:** click the mic and ask out loud *"धुआं कब करना है?"* (When should I make
 smoke?). The transcript appears, the answer appears and is spoken.
 
-> "He can ask back by voice. Amazon Transcribe understands his Hindi, Bedrock
-> answers about *his* field tonight, and Polly speaks the reply."
+> "He can ask back by voice. Paala answers about *his* field tonight, and Amazon
+> Polly speaks the reply."
+
+**If Bedrock and Transcribe are on by then** (the chat label says *Amazon Bedrock*), say
+instead: *"Amazon Transcribe understands his Hindi, Bedrock answers about his field
+tonight, and Polly speaks the reply."* Only say what the screen shows.
 
 ### 2:10–2:40 · Built on AWS (show it, don't just say it)
 **Screen:** the architecture diagram for 5 seconds, then quick cuts (about 4 seconds each)
@@ -57,27 +61,29 @@ in the AWS console, region ap-south-1:
 2. **Lambda** `NightlyScanFunction`, Monitor tab, then CloudWatch logs from a run
 3. **DynamoDB** alerts table with today's items
 4. **S3** bucket, `alerts/…mp3` files
-5. **Bedrock** model access showing Nova Lite, or the Lambda log line with Bedrock output
-6. **Transcribe** jobs list showing a `paala-…` job, COMPLETED, hi-IN
+5. **SNS** topic `paala-AlertTopic-…` with your confirmed email subscription
+6. **Polly** (optional): the Lambda log line `polly` / the mp3 playing from S3
 7. **Amplify** app with its live URL
+8. Only if they're enabled by then: **Bedrock** (Lambda log with Bedrock output) and
+   **Transcribe** jobs list (`paala-…`, COMPLETED, hi-IN)
 
 > "Everything is serverless on AWS. EventBridge triggers Lambda every evening.
-> Bedrock writes the advice, Polly voices it, S3 stores it, SNS delivers it and
-> DynamoDB keeps the history. The dashboard runs on API Gateway and Amplify.
-> One SAM template deploys it all."
+> Lambda scores every field, Polly voices the advice, S3 stores it, SNS delivers it
+> and DynamoDB keeps the history. The dashboard runs on API Gateway and Amplify.
+> One SAM template deploys it all, and Bedrock is wired in to write the advice."
 
 ### 2:40–2:55 · Close
-**Screen:** the map with red pins, then the repo URL and team names.
+**Screen:** the map with red pins, then the repo URL and "Aryan Kataria".
 
 > "Paala: a frost warning that reaches the farmer before the frost does.
 > Built for Winter Hacks on AWS."
 
 ---
 
-**Before recording:** run `deploy.ps1 -AlertEmail <your email>`, confirm the SNS
-subscription email, then run the scan once more so the alert email arrives on camera:
-`aws lambda invoke --function-name <NightlyScanFunctionName> --payload fileb://payload.json out.json`
-(payload `{"night": "demo"}`). Open `<live site>/?night=demo&field=f006` to start on the frost replay.
+**Before recording** (deployed and email confirmed already): run
+`powershell -ExecutionPolicy Bypass -File .\send-demo-alerts.ps1` so fresh alert emails
+arrive with working voice links, then open
+https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006 to start on the frost replay.
 
 **If you have 10 spare seconds:** show **Register a farmer's field**. Type a name, pick
 mustard at flowering, click the map, and save. The new field appears with tonight's risk

@@ -78,6 +78,12 @@ and one scan per evening covers every registered field.
 
 ## Honest limits and next steps
 
+- **Bedrock and Transcribe on the live demo.** Both are fully wired in (code, IAM
+  permissions, API routes), but my brand-new AWS account is still waiting for AWS to
+  enable them ("Operation not allowed" / "subscription required"). Until then the live
+  site uses Paala's fixed Hindi templates and rule-based answers, and the browser's
+  speech recognition for voice questions. The dashboard labels which one answered
+  ("Paala rules" or "Amazon Bedrock"). Every other service in the table runs live.
 - Crop damage limits are prototype values from agronomy guidance. They should be checked
   against KVK and ICAR advisories, and the crop-temperature model calibrated with field
   sensors.

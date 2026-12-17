@@ -113,6 +113,7 @@ Resources:
                 - polly:SynthesizeSpeech
                 - transcribe:StartTranscriptionJob
                 - transcribe:GetTranscriptionJob
+                - transcribe:ListTranscriptionJobs
               Resource: "*"
       Events:
         Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref PaalaHttpApi}}
@@ -123,6 +124,7 @@ Resources:
         Crops: {Type: HttpApi, Properties: {Path: /crops, Method: GET, ApiId: !Ref PaalaHttpApi}}
         Ask: {Type: HttpApi, Properties: {Path: /ask, Method: POST, ApiId: !Ref PaalaHttpApi}}
         Transcribe: {Type: HttpApi, Properties: {Path: /transcribe, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        Status: {Type: HttpApi, Properties: {Path: /status, Method: GET, ApiId: !Ref PaalaHttpApi}}
 
 Outputs:
   ApiUrl:

@@ -16,7 +16,8 @@ param(
   [string]$AlertEmail = "",
   [string]$Region = "ap-south-1",
   [string]$Stack = "paala",
-  [string]$AmplifyAppName = "paala"
+  [string]$AmplifyAppName = "paala",
+  [switch]$SkipScan   # update code/dashboard without sending alert emails
 )
 $ErrorActionPreference = "Stop"
 $env:AWS_CLI_FILE_ENCODING = "UTF-8"   # seed data contains Hindi names
@@ -83,12 +84,14 @@ do {
 if ($status -ne "SUCCEED") { throw "Amplify deployment $status" }
 $Site = "https://main.$($app.defaultDomain)"
 
-Step "Running the frost scan for the replay night (Bedrock + Polly + SNS)"
-$payload = Join-Path $Work "payload.json"
-Set-Content -Encoding ascii $payload '{"night": "demo"}'
-$scanOut = Join-Path $Work "scan-out.json"
-Invoke-Aws lambda invoke --function-name $outputs["NightlyScanFunctionName"] --payload "fileb://$payload" $scanOut | Out-Null
-Write-Host (Get-Content $scanOut -Raw)
+if (-not $SkipScan) {
+  Step "Running the frost scan for the replay night (Bedrock + Polly + SNS)"
+  $payload = Join-Path $Work "payload.json"
+  Set-Content -Encoding ascii $payload '{"night": "demo"}'
+  $scanOut = Join-Path $Work "scan-out.json"
+  Invoke-Aws lambda invoke --function-name $outputs["NightlyScanFunctionName"] --payload "fileb://$payload" $scanOut | Out-Null
+  Write-Host (Get-Content $scanOut -Raw)
+}
 
 Step "Smoke-testing the live API"
 $scan = Invoke-RestMethod "$Api/scan?night=demo"
@@ -97,7 +100,7 @@ $voiced = @($scan.results | Where-Object { $_.audio_url }).Count
 Write-Host "  /scan: $ok of $(@($scan.results).Count) fields checked, $voiced with Polly voice"
 $firstVoice = @($scan.results | Where-Object { $_.audio_url })[0]
 if ($firstVoice) {
-  $audio = Invoke-WebRequest $firstVoice.audio_url -Method Head -UseBasicParsing
+  $audio = Invoke-WebRequest $firstVoice.audio_url -Method Get -UseBasicParsing
   Write-Host "  Polly voice link: HTTP $($audio.StatusCode) $($audio.Headers['Content-Type'])"
 }
 $ask = Invoke-RestMethod "$Api/ask" -Method Post -ContentType "application/json; charset=utf-8" `

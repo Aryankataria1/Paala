@@ -152,6 +152,24 @@ def transcribe_audio(body: dict) -> str:
     raise TimeoutError("transcription timed out")
 
 
+_status_cache = {"at": 0.0, "value": None}
+
+
+def ai_status() -> dict:
+    """Which AWS AI services this account can use right now (cached 10 min).
+    New accounts can have Transcribe/Bedrock switched on days after the rest."""
+    if _status_cache["value"] and time.time() - _status_cache["at"] < 600:
+        return _status_cache["value"]
+    try:
+        transcribe.list_transcription_jobs(MaxResults=1)
+        ok = True
+    except Exception as e:
+        print(f"transcribe unavailable: {e}")
+        ok = False
+    _status_cache.update(at=time.time(), value={"transcribe": ok})
+    return _status_cache["value"]
+
+
 def api(event, context):
     path = event.get("rawPath", "")
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
@@ -166,6 +184,8 @@ def api(event, context):
         except json.JSONDecodeError:
             return _resp(400, {"error": "invalid JSON"})
 
+    if path == "/status":
+        return _resp(200, ai_status())
     if path == "/alerts":
         items = _from_ddb(ALERTS.scan()["Items"])
         return _resp(200, sorted(items, key=lambda a: a["ts"], reverse=True)[:100])

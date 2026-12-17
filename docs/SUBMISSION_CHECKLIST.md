@@ -22,7 +22,7 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 | 01 | Idea and impact | Frost damages rabi crops across North India every Dec–Jan; acting by evening (light irrigation, smoke, covers) protects the crop. A specific person (a mustard or chickpea farmer), a specific decision, Hindi voice delivery. | 0:00–0:25 |
 | 02 | Built on AWS | EventBridge → Lambda → Bedrock (Nova) → Polly → S3 → SNS, DynamoDB, API Gateway, Transcribe, Amplify. **Must be visible in the video**, not just the writeup. | 1:45–2:35 |
 | 03 | Design and usability | Map dashboard, risk list, overnight chart against the crop's damage limit, Hindi message bubble, Ask Paala chat with suggested questions, mobile layout | 0:25–1:45 |
-| 04 | Execution | One complete flow works end to end: forecast → risk → Hindi advice → voice → alert. Real weather, including a replay of a real frost night. 12 unit tests. | throughout |
+| 04 | Execution | One complete flow works end to end: forecast → risk → Hindi advice → voice → alert. Real weather, including a replay of a real frost night. 27 unit tests. | throughout |
 | 05 | Demo video | Under 3 minutes, YouTube public or unlisted, link checked in a signed-out browser | — |
 
 ## Hard rules
@@ -31,8 +31,8 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [x] Repo is **public** on GitHub: https://github.com/Aryankataria1/Paala
 - [ ] Video shows AWS in use: console screens and live calls, not just logos
 - [ ] Every feature mentioned in the writeup appears in the video
-- [ ] Writeup lists the AI coding tools used (see WRITEUP.md)
-- [ ] Third-party code and data credited with licences (Open-Meteo, Leaflet, Esri tiles)
+- [x] Writeup lists the AI coding tools used (see WRITEUP.md)
+- [x] Third-party code and data credited with licences (Open-Meteo, Leaflet, Esri tiles)
 - [ ] One submission per team, on the Winter Hacks form
 
 ## Build status
@@ -46,7 +46,7 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [x] One-command deploy script (deploy.ps1)
 - [x] Deployed to AWS (ap-south-1): Lambda, EventBridge, DynamoDB, S3, Polly, SNS, API Gateway, Amplify
 - [x] Polly voice tested live (S3 link HTTP 200, audio/mpeg)
-- [ ] Bedrock + Transcribe: waiting for AWS new-account verification
+- [ ] Bedrock + Transcribe: waiting for AWS to enable them on the new account (site falls back automatically; writeup says so)
 - [x] SNS email subscription confirmed; demo scan sent 5 alert emails
 - [x] Dashboard live on Amplify: https://main.d1atticl6qewds.amplifyapp.com
 - [x] Architecture diagram (docs/architecture.svg) and README screenshots

@@ -88,3 +88,26 @@ class HandlerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StatusTests(unittest.TestCase):
+    def setUp(self):
+        handlers._status_cache.update(at=0.0, value=None)
+
+    def _get_status(self):
+        resp = handlers.api({"rawPath": "/status",
+                             "requestContext": {"http": {"method": "GET"}}}, None)
+        return resp["statusCode"], json.loads(resp["body"])
+
+    def test_status_reports_transcribe_unavailable(self):
+        fake = mock.MagicMock()
+        fake.list_transcription_jobs.side_effect = Exception("SubscriptionRequired")
+        with mock.patch.object(handlers, "transcribe", fake):
+            self.assertEqual(self._get_status(), (200, {"transcribe": False}))
+
+    def test_status_is_cached(self):
+        fake = mock.MagicMock()
+        with mock.patch.object(handlers, "transcribe", fake):
+            self.assertEqual(self._get_status()[1], {"transcribe": True})
+            self._get_status()
+        self.assertEqual(fake.list_transcription_jobs.call_count, 1)

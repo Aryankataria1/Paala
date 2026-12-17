@@ -133,7 +133,7 @@ function select(id, animate = true) {
     </div>
     <div class="message" lang="hi">${esc(r.advice.text)}</div>
     <div class="src">Written by ${r.advice.source === "bedrock" ? "Amazon Bedrock (Nova)" : "Paala's Hindi templates"}
-      · voiced by Amazon Polly when deployed</div>
+      · ${r.audio_url ? `voiced by Amazon Polly${r.sent_at ? " · sent " + sentTime(r.sent_at) : ""}` : "browser voice (local preview)"}</div>
 
     <div class="ask">
       <h3>Ask Paala <span lang="hi">· पाला से पूछें</span></h3>
@@ -153,9 +153,17 @@ function select(id, animate = true) {
   setupAsk(d, r);
 }
 
+const sentTime = (ts) => new Date(ts * 1000).toLocaleString("en-IN",
+  { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
 // ---------- Ask Paala ----------
 const SUGGESTIONS = ["क्या आज रात सिंचाई करूं?", "धुआं कब करना है?", "कितना नुकसान हो सकता है?"];
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Use Amazon Transcribe only when the deployed API says the account can call it.
+let useTranscribe = false;
+if (window.PAALA_AWS_TRANSCRIBE) {
+  fetch(`${API}/status`).then((r) => r.json()).then((s) => (useTranscribe = !!s.transcribe)).catch(() => {});
+}
 
 function setupAsk(d, r) {
   const chat = d.querySelector(".chat");
@@ -198,22 +206,26 @@ function setupAsk(d, r) {
   form.onsubmit = (e) => { e.preventDefault(); ask(input.value); };
   d.querySelectorAll(".chip-btn").forEach((b) => (b.onclick = () => ask(b.textContent)));
 
-  if (window.PAALA_AWS_TRANSCRIBE && window.MediaRecorder) {
-    mic.onclick = () => recordAndTranscribe(mic, input, ask);
-  } else if (Recognition) {
-    mic.onclick = () => {
-      const rec = new Recognition();
-      rec.lang = "hi-IN";
-      rec.interimResults = false;
-      mic.classList.add("live");
-      rec.onresult = (e) => ask(e.results[0][0].transcript);
-      rec.onend = () => mic.classList.remove("live");
-      rec.onerror = () => mic.classList.remove("live");
-      rec.start();
-    };
-  } else {
+  // Decide at click time: /status may answer after this panel opens.
+  const browserListen = () => {
+    const rec = new Recognition();
+    rec.lang = "hi-IN";
+    rec.interimResults = false;
+    mic.classList.add("live");
+    rec.onresult = (e) => ask(e.results[0][0].transcript);
+    rec.onend = () => mic.classList.remove("live");
+    rec.onerror = () => mic.classList.remove("live");
+    rec.start();
+  };
+  if (!Recognition && !(window.PAALA_AWS_TRANSCRIBE && window.MediaRecorder)) {
     mic.hidden = true;
+    return;
   }
+  mic.onclick = () => {
+    if (useTranscribe && window.MediaRecorder) return recordAndTranscribe(mic, input, ask);
+    if (Recognition) return browserListen();
+    input.placeholder = "Voice input is not available in this browser";
+  };
 }
 
 let recorder = null;

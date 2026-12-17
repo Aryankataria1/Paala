@@ -115,8 +115,17 @@ The script:
 4. runs the frost scan for the 11–12 Jan 2026 replay night (Bedrock, Polly and SNS)
 5. smoke-tests the live API and prints the dashboard link
 
-Confirm the SNS subscription email to receive alerts. Bedrock is called on demand in
+Confirm the SNS subscription email to receive alerts. Add `-SkipScan` to update the code or dashboard without sending alert emails. Bedrock is called on demand in
 `us-east-1` (Amazon Nova Lite). Re-running the script updates the same stack and app.
+
+### Send fresh demo alerts
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\send-demo-alerts.ps1
+```
+
+Runs the deployed nightly Lambda for the 11–12 Jan 2026 frost night, so the alert emails
+arrive with new Polly voice links. Add `-Night tonight` for tonight's real forecast.
 
 ## Repository layout
 
@@ -130,6 +139,7 @@ backend/
   tests/           unit tests
 frontend/          dashboard: map, overnight chart, Hindi message + voice, Ask Paala, field registration
 deploy.ps1         one-command deploy to AWS (SAM + data + Amplify + smoke test)
+send-demo-alerts.ps1  re-run the nightly scan on AWS to send fresh alert emails
 ```
 
 ## Roadmap
