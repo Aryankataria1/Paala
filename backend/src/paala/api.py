@@ -4,17 +4,29 @@ GET /fields                       registered fields
 GET /scan?night=tonight|demo|YYYY-MM-DD   run the frost scan for every field
 GET /risk?lat=&lon=&crop=&stage=[&night=]  one-off check for any location
 GET /crops                        supported crops and stages
+POST /ask {farmer_id, question, night?}   answer a farmer's question in Hindi
 """
 
 from .advice import make_advice
+from .ask import answer
 from .crops import CROPS
 from .forecast import get_overnight
 from .risk import assess
-from .scan import parse_night, scan_all
+from .scan import parse_night, scan_all, scan_field
 
 
-def route(path: str, q: dict, load_fields) -> tuple[int, object]:
+def route(path: str, q: dict, load_fields, body: dict | None = None) -> tuple[int, object]:
     try:
+        if path == "/ask":
+            if body is None:
+                return 405, {"error": "use POST"}
+            farmer = next((f for f in load_fields() if f["farmer_id"] == body["farmer_id"]), None)
+            if farmer is None:
+                return 404, {"error": "unknown farmer"}
+            r = scan_field(farmer, parse_night(body.get("night")))
+            if "error" in r:
+                return 502, {"error": r["error"]}
+            return 200, {"question": body["question"], "answer": answer(body["question"], farmer, r["risk"])}
         if path == "/fields":
             return 200, load_fields()
         if path == "/crops":

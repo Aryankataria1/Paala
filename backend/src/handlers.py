@@ -3,8 +3,12 @@
 nightly_scan  - EventBridge, 5 PM IST daily: scan every field, voice the advice
                 with Polly, store it in S3, publish via SNS, log to DynamoDB.
 api           - API Gateway (HTTP API) for the dashboard:
-                GET /alerts plus the shared routes in paala/api.py
+                GET /alerts, POST /transcribe (Amazon Transcribe, hi-IN),
+                POST /ask (answer voiced with Polly), plus the routes in paala/api.py
 """
+
+import base64
+import uuid
 
 import json
 import os
@@ -23,6 +27,7 @@ AUDIO_BUCKET = os.environ.get("AUDIO_BUCKET", "")
 TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
 
 polly = boto3.client("polly")
+transcribe = boto3.client("transcribe")
 s3 = boto3.client("s3")
 sns = boto3.client("sns")
 
@@ -73,11 +78,63 @@ def _resp(status, body):
             "Access-Control-Allow-Origin": "*"}, "body": json.dumps(body, ensure_ascii=False)}
 
 
+def transcribe_audio(body: dict) -> str:
+    """Hindi speech -> text with Amazon Transcribe (batch job on a short clip)."""
+    fmt = body.get("format", "webm")
+    if fmt not in ("webm", "ogg", "wav", "mp3", "mp4", "m4a", "flac"):
+        raise ValueError("unsupported audio format")
+    audio = base64.b64decode(body["audio_b64"])
+    if len(audio) > 3 * 1024 * 1024:
+        raise ValueError("audio too long")
+    job = f"paala-{uuid.uuid4().hex}"
+    key = f"questions/{job}.{fmt}"
+    s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=audio)
+    transcribe.start_transcription_job(
+        TranscriptionJobName=job, LanguageCode="hi-IN", MediaFormat=fmt,
+        Media={"MediaFileUri": f"s3://{AUDIO_BUCKET}/{key}"},
+        OutputBucketName=AUDIO_BUCKET, OutputKey=f"transcripts/{job}.json")
+    deadline = time.time() + 24
+    while time.time() < deadline:
+        status = transcribe.get_transcription_job(TranscriptionJobName=job)[
+            "TranscriptionJob"]["TranscriptionJobStatus"]
+        if status == "COMPLETED":
+            out = s3.get_object(Bucket=AUDIO_BUCKET, Key=f"transcripts/{job}.json")
+            return json.loads(out["Body"].read())["results"]["transcripts"][0]["transcript"]
+        if status == "FAILED":
+            raise RuntimeError("transcription failed")
+        time.sleep(1.5)
+    raise TimeoutError("transcription timed out")
+
+
 def api(event, context):
     path = event.get("rawPath", "")
+    method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
     q = event.get("queryStringParameters") or {}
+    body = None
+    if method == "POST":
+        raw = event.get("body") or "{}"
+        if event.get("isBase64Encoded"):
+            raw = base64.b64decode(raw).decode("utf-8")
+        try:
+            body = json.loads(raw)
+        except json.JSONDecodeError:
+            return _resp(400, {"error": "invalid JSON"})
+
     if path == "/alerts":
         items = _from_ddb(ALERTS.scan()["Items"])
         return _resp(200, sorted(items, key=lambda a: a["ts"], reverse=True)[:100])
-    status, body = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]))
-    return _resp(status, body)
+    if path == "/transcribe":
+        try:
+            return _resp(200, {"text": transcribe_audio(body or {})})
+        except (KeyError, ValueError) as e:
+            return _resp(400, {"error": str(e)})
+        except Exception as e:
+            return _resp(502, {"error": str(e)})
+
+    status, out = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]), body)
+    if path == "/ask" and status == 200:
+        try:
+            out["answer"]["audio_url"] = voice(out["answer"]["text"], f"answers/{uuid.uuid4().hex}.mp3")
+        except Exception as e:  # answer still works without audio
+            print(f"polly failed: {e}")
+    return _resp(status, out)

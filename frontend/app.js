@@ -30,9 +30,11 @@ const markers = L.layerGroup().addTo(map);
 
 let results = [];
 let activeId = null;
+let currentNight = "tonight";
 
 // ---------- data ----------
 async function load(night) {
+  currentNight = night;
   $("#list").innerHTML = '<div class="loading">Scanning fields…</div>';
   $("#summary").innerHTML = "";
   $("#detail").hidden = true;
@@ -123,9 +125,119 @@ function select(id) {
     </div>
     <div class="message" lang="hi">${esc(r.advice.text)}</div>
     <div class="src">Written by ${r.advice.source === "bedrock" ? "Amazon Bedrock (Nova)" : "Paala's Hindi templates"}
-      · voiced by Amazon Polly when deployed</div>`;
+      · voiced by Amazon Polly when deployed</div>
+
+    <div class="ask">
+      <h3>Ask Paala <span lang="hi">· पाला से पूछें</span></h3>
+      <p class="ask-hint">The farmer can ask a question by voice. Paala answers in Hindi about their own field.</p>
+      <div class="suggest">
+        ${SUGGESTIONS.map((t) => `<button class="chip-btn" lang="hi">${esc(t)}</button>`).join("")}
+      </div>
+      <div class="chat" aria-live="polite"></div>
+      <form class="ask-form">
+        <button type="button" class="mic" aria-label="Ask by voice" title="Ask by voice">🎤</button>
+        <input name="q" lang="hi" autocomplete="off" placeholder="सवाल पूछें… e.g. क्या सिंचाई करूं?">
+        <button type="submit" class="send">Ask</button>
+      </form>
+    </div>`;
   d.querySelector(".close").onclick = () => { d.hidden = true; activeId = null; speechSynthesis.cancel(); };
   d.querySelector(".play").onclick = () => speak(r);
+  setupAsk(d, r);
+}
+
+// ---------- Ask Paala ----------
+const SUGGESTIONS = ["क्या आज रात सिंचाई करूं?", "धुआं कब करना है?", "कितना नुकसान हो सकता है?"];
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function setupAsk(d, r) {
+  const chat = d.querySelector(".chat");
+  const form = d.querySelector(".ask-form");
+  const input = form.querySelector("input");
+  const mic = form.querySelector(".mic");
+
+  const bubble = (who, text, extra = "") => {
+    const el = document.createElement("div");
+    el.className = `bubble ${who}`;
+    el.lang = "hi";
+    el.innerHTML = esc(text) + extra;
+    chat.appendChild(el);
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return el;
+  };
+
+  async function ask(question) {
+    question = question.trim();
+    if (!question) return;
+    input.value = "";
+    bubble("me", question);
+    const wait = bubble("bot", "…");
+    try {
+      const res = await fetch(`${API}/ask`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ farmer_id: r.farmer_id, question, night: currentNight }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.status);
+      const a = data.answer;
+      wait.innerHTML = esc(a.text) +
+        `<small>${a.source === "bedrock" ? "Amazon Bedrock" : "Paala rules"}${a.audio_url ? " · Amazon Polly" : ""}</small>`;
+      speak({ advice: { text: a.text }, audio_url: a.audio_url });
+    } catch (e) {
+      wait.textContent = `Sorry, could not answer: ${e.message}`;
+    }
+  }
+
+  form.onsubmit = (e) => { e.preventDefault(); ask(input.value); };
+  d.querySelectorAll(".chip-btn").forEach((b) => (b.onclick = () => ask(b.textContent)));
+
+  if (window.PAALA_AWS_TRANSCRIBE && window.MediaRecorder) {
+    mic.onclick = () => recordAndTranscribe(mic, input, ask);
+  } else if (Recognition) {
+    mic.onclick = () => {
+      const rec = new Recognition();
+      rec.lang = "hi-IN";
+      rec.interimResults = false;
+      mic.classList.add("live");
+      rec.onresult = (e) => ask(e.results[0][0].transcript);
+      rec.onend = () => mic.classList.remove("live");
+      rec.onerror = () => mic.classList.remove("live");
+      rec.start();
+    };
+  } else {
+    mic.hidden = true;
+  }
+}
+
+let recorder = null;
+async function recordAndTranscribe(mic, input, ask) {
+  if (recorder) return recorder.stop(); // second click stops recording
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const chunks = [];
+  recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+  recorder.ondataavailable = (e) => chunks.push(e.data);
+  recorder.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop());
+    recorder = null;
+    mic.classList.remove("live");
+    input.placeholder = "Amazon Transcribe सुन रहा है…";
+    const buf = await new Blob(chunks, { type: "audio/webm" }).arrayBuffer();
+    let bin = "";
+    new Uint8Array(buf).forEach((b) => (bin += String.fromCharCode(b)));
+    try {
+      const res = await fetch(`${API}/transcribe`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audio_b64: btoa(bin), format: "webm" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      ask(data.text);
+    } catch (e) {
+      input.placeholder = `Could not transcribe: ${e.message}`;
+    }
+  };
+  mic.classList.add("live");
+  recorder.start();
+  setTimeout(() => recorder && recorder.stop(), 8000); // max 8 s question
 }
 
 function chart(k) {

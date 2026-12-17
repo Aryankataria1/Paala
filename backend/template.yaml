@@ -35,7 +35,8 @@ Resources:
     Properties:
       CorsConfiguration:
         AllowOrigins: ["*"]
-        AllowMethods: [GET]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type]
 
   FieldsTable:
     Type: AWS::DynamoDB::Table
@@ -98,9 +99,14 @@ Resources:
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref FieldsTable}
         - DynamoDBReadPolicy: {TableName: !Ref AlertsTable}
+        - S3CrudPolicy: {BucketName: !Ref AudioBucket}
         - Statement:
             - Effect: Allow
-              Action: [bedrock:InvokeModel]
+              Action:
+                - bedrock:InvokeModel
+                - polly:SynthesizeSpeech
+                - transcribe:StartTranscriptionJob
+                - transcribe:GetTranscriptionJob
               Resource: "*"
       Events:
         Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref ServerlessHttpApi}}
@@ -108,6 +114,8 @@ Resources:
         Risk: {Type: HttpApi, Properties: {Path: /risk, Method: GET, ApiId: !Ref ServerlessHttpApi}}
         Scan: {Type: HttpApi, Properties: {Path: /scan, Method: GET, ApiId: !Ref ServerlessHttpApi}}
         Crops: {Type: HttpApi, Properties: {Path: /crops, Method: GET, ApiId: !Ref ServerlessHttpApi}}
+        Ask: {Type: HttpApi, Properties: {Path: /ask, Method: POST, ApiId: !Ref ServerlessHttpApi}}
+        Transcribe: {Type: HttpApi, Properties: {Path: /transcribe, Method: POST, ApiId: !Ref ServerlessHttpApi}}
 
 Outputs:
   ApiUrl:

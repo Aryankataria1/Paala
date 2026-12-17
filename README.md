@@ -30,6 +30,9 @@ Lambda: nightly_scan ──► Open-Meteo hourly forecast (free)
         └─► DynamoDB: fields + alert history
                               ▲
 API Gateway + Lambda: api ────┘──► Dashboard (Amplify)
+        │
+        └─ Ask Paala: farmer's voice question ─► Amazon Transcribe (hi-IN)
+             ─► Bedrock answers from that field's facts ─► Polly reply
 ```
 
 | AWS service | Role |
@@ -37,11 +40,12 @@ API Gateway + Lambda: api ────┘──► Dashboard (Amplify)
 | EventBridge Scheduler | Daily 5 PM IST scan |
 | Lambda | Scan pipeline + dashboard API |
 | Bedrock (Amazon Nova Lite) | Writes the farmer's Hindi advice from facts and allowed actions |
-| Polly | Hindi neural voice note |
+| Polly | Hindi neural voice for alerts and answers |
+| Transcribe | Farmer's spoken Hindi question → text |
 | S3 | Voice notes (14-day lifecycle) |
 | SNS | Alert delivery |
 | DynamoDB | Registered fields, alert history |
-| API Gateway (HTTP API) | `/fields`, `/alerts`, `/risk` |
+| API Gateway (HTTP API) | `/scan`, `/fields`, `/alerts`, `/risk`, `/ask`, `/transcribe` |
 | Amplify | Hosts the dashboard |
 
 ### The frost model
@@ -68,6 +72,15 @@ wheat at tillering is about −6 °C.
 
 Critical temperatures in `backend/src/paala/crops.py` are prototype guideline
 values. They should be checked against KVK / ICAR advisories before real use.
+
+### Ask Paala
+
+A farmer can ask a follow-up by voice, such as *"क्या आज रात सिंचाई करूं?"*
+("Should I irrigate tonight?"). The answer is about **their own field tonight**:
+Bedrock gets that field's risk facts and the allowed actions, and must answer in
+simple Hindi without suggesting chemicals. Off-topic questions are redirected to
+the local Krishi Vigyan Kendra. Locally, a rule-based Hindi responder answers the
+common questions, and the browser's speech recognition stands in for Transcribe.
 
 ## Run locally (no AWS account needed)
 
@@ -113,7 +126,6 @@ frontend/          dashboard: map, overnight chart, Hindi message + voice (stati
 
 ## Roadmap
 
-- Voice questions from farmers (Amazon Transcribe → Bedrock agent)
 - WhatsApp or IVR call delivery
 - Punjabi and Rajasthani voices
 - Calibrate the canopy model against field sensor data

@@ -34,9 +34,20 @@ class Handler(SimpleHTTPRequestHandler):
         if not url.path.startswith("/api/"):
             return super().do_GET()
         if url.path == "/api/alerts":  # alert history lives in DynamoDB when deployed
-            status, body = 200, []
-        else:
-            status, body = route(url.path[4:], dict(parse_qsl(url.query)), load_fields)
+            return self._json(200, [])
+        self._json(*route(url.path[4:], dict(parse_qsl(url.query)), load_fields))
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        if url.path == "/api/transcribe":  # Amazon Transcribe runs only when deployed
+            return self._json(501, {"error": "transcribe needs AWS; use browser speech locally"})
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        except json.JSONDecodeError:
+            return self._json(400, {"error": "invalid JSON"})
+        self._json(*route(url.path[4:], {}, load_fields, body))
+
+    def _json(self, status, body):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
