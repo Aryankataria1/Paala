@@ -23,7 +23,9 @@ function Read-Secret([string]$prompt) {
 function Set-Param([string]$name, [string]$value, [string]$type) {
   # value goes through a temp file, not the command line
   $f = Join-Path $env:TEMP "paala-ssm-$([guid]::NewGuid()).json"
-  @{ Name = "/paala/whatsapp/$name"; Value = $value; Type = $type; Overwrite = $true } | ConvertTo-Json | Set-Content -Encoding utf8 $f
+  $json = @{ Name = "/paala/whatsapp/$name"; Value = $value; Type = $type; Overwrite = $true } | ConvertTo-Json
+  # UTF-8 without a BOM: Windows PowerShell's "-Encoding utf8" adds one, and the AWS CLI rejects it
+  [IO.File]::WriteAllText($f, $json, (New-Object Text.UTF8Encoding($false)))
   try { & aws.exe ssm put-parameter --cli-input-json "file://$f" --region $Region --output text | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "could not save /paala/whatsapp/$name" } }
   finally { Remove-Item $f -Force -ErrorAction SilentlyContinue }
