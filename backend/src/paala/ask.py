@@ -40,9 +40,9 @@ def _facts(farmer: dict, risk: dict) -> dict:
 def bedrock_answer(question: str, farmer: dict, risk: dict) -> str:
     import boto3
 
-    client = boto3.client("bedrock-runtime")
+    client = boto3.client("bedrock-runtime", region_name=os.environ.get("PAALA_BEDROCK_REGION", "us-east-1"))
     resp = client.converse(
-        modelId=os.environ.get("PAALA_BEDROCK_MODEL", "apac.amazon.nova-lite-v1:0"),
+        modelId=os.environ.get("PAALA_BEDROCK_MODEL", "amazon.nova-lite-v1:0"),
         messages=[{"role": "user", "content": [{"text": PROMPT.format(
             facts=json.dumps(_facts(farmer, risk), ensure_ascii=False), question=question)}]}],
         inferenceConfig={"maxTokens": 300, "temperature": 0.3},

@@ -66,9 +66,9 @@ def bedrock_advice(farmer: dict, risk: dict) -> str:
         "canopy_temp_c": risk["coldest"]["canopy_c"],
         "recommended_actions": [ACTIONS_HI[a] for a in ACTIONS_BY_LEVEL[risk["level"]]],
     }
-    client = boto3.client("bedrock-runtime")
+    client = boto3.client("bedrock-runtime", region_name=os.environ.get("PAALA_BEDROCK_REGION", "us-east-1"))
     resp = client.converse(
-        modelId=os.environ.get("PAALA_BEDROCK_MODEL", "apac.amazon.nova-lite-v1:0"),
+        modelId=os.environ.get("PAALA_BEDROCK_MODEL", "amazon.nova-lite-v1:0"),
         messages=[{"role": "user", "content": [
             {"text": PROMPT.format(facts=json.dumps(facts, ensure_ascii=False))}]}],
         inferenceConfig={"maxTokens": 400, "temperature": 0.3},

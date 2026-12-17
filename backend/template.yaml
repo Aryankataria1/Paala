@@ -9,7 +9,12 @@ Parameters:
     Description: Optional email to subscribe to frost alerts (demo channel)
   BedrockModelId:
     Type: String
-    Default: apac.amazon.nova-lite-v1:0
+    Default: amazon.nova-lite-v1:0
+    Description: In-region model ID (free-plan accounts can't use cross-Region inference profiles)
+  BedrockRegion:
+    Type: String
+    Default: us-east-1
+    Description: Region where the Bedrock model is called on demand
 
 Conditions:
   HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
@@ -28,6 +33,7 @@ Globals:
         ALERT_TOPIC_ARN: !Ref AlertTopic
         PAALA_USE_BEDROCK: "1"
         PAALA_BEDROCK_MODEL: !Ref BedrockModelId
+        PAALA_BEDROCK_REGION: !Ref BedrockRegion
 
 Resources:
   ServerlessHttpApi:
