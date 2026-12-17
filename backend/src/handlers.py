@@ -13,6 +13,7 @@ import uuid
 import json
 import os
 import time
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import boto3
@@ -25,6 +26,7 @@ FIELDS = ddb.Table(os.environ.get("FIELDS_TABLE", "paala-fields"))
 ALERTS = ddb.Table(os.environ.get("ALERTS_TABLE", "paala-alerts"))
 AUDIO_BUCKET = os.environ.get("AUDIO_BUCKET", "")
 TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
+IST = timezone(timedelta(hours=5, minutes=30))
 
 polly = boto3.client("polly")
 transcribe = boto3.client("transcribe")
@@ -52,26 +54,60 @@ def voice(text: str, key: str) -> str:
 
 def nightly_scan(event, context):
     """Scheduled run uses tonight. Invoke with {"night": "demo"} or {"night": "YYYY-MM-DD"} to replay."""
+    night = parse_night((event or {}).get("night"))
+    night_key = night_label(night)
     farmers = _from_ddb(FIELDS.scan()["Items"])
-    results = scan_all(farmers, parse_night((event or {}).get("night")))
+    results = scan_all(farmers, night)
     by_id = {f["farmer_id"]: f for f in farmers}
-    sent = 0
+    sent, errors = 0, 0
     for r in results:
         if "error" in r:
             print(f"scan error {r['farmer_id']}: {r['error']}")
+            errors += 1
             continue
         farmer, risk, advice = by_id[r["farmer_id"]], r["risk"], r["advice"]
-        alert = {"farmer_id": farmer["farmer_id"], "ts": int(time.time()),
+        alert = {"farmer_id": farmer["farmer_id"], "ts": int(time.time()), "night": night_key,
                  "level": risk["level"], "risk": risk, "advice": advice,
                  "village": farmer["village"], "crop": farmer["crop"]}
         if risk["level"] in ("SEVERE", "WARNING"):
-            alert["audio_url"] = voice(advice["text"], f"alerts/{farmer['farmer_id']}/{alert['ts']}.mp3")
+            try:
+                alert["audio_url"] = voice(advice["text"], f"alerts/{farmer['farmer_id']}/{alert['ts']}.mp3")
+            except Exception as e:  # the text alert still goes out
+                print(f"polly failed {farmer['farmer_id']}: {e}")
             if TOPIC_ARN:
-                sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} - {farmer['village']}",
-                            Message=f"{advice['text']}\n\nसुनें: {alert['audio_url']}")
-                sent += 1
+                try:
+                    listen = f"\n\nसुनें: {alert['audio_url']}" if "audio_url" in alert else ""
+                    sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} frost alert - {farmer['farmer_id']}",
+                                Message=f"{advice['text']}{listen}")
+                    sent += 1
+                except Exception as e:
+                    print(f"sns failed {farmer['farmer_id']}: {e}")
         ALERTS.put_item(Item=_to_ddb(alert))
-    return {"scanned": len(results), "alerts_sent": sent}
+    summary = {"night": night_key, "scanned": len(results), "alerts_sent": sent, "errors": errors}
+    print(json.dumps(summary))
+    return summary
+
+
+def night_label(night) -> str:
+    return (night or datetime.now(IST).date()).isoformat()
+
+
+def attach_sent_alerts(body: dict) -> dict:
+    """Show the exact message (and Polly voice) that was sent for that night, when one exists."""
+    key = body.get("night")
+    key = night_label(None) if key == "tonight" else key
+    latest = {}
+    for a in _from_ddb(ALERTS.scan()["Items"]):
+        if a.get("night") == key and a["ts"] > latest.get(a["farmer_id"], {}).get("ts", 0):
+            latest[a["farmer_id"]] = a
+    for r in body.get("results", []):
+        a = latest.get(r.get("farmer_id"))
+        if a and "advice" in r:
+            r["advice"] = a["advice"]
+            r["sent_at"] = a["ts"]
+            if a.get("audio_url"):
+                r["audio_url"] = a["audio_url"]
+    return body
 
 
 def _resp(status, body):
@@ -132,7 +168,13 @@ def api(event, context):
         except Exception as e:
             return _resp(502, {"error": str(e)})
 
-    status, out = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]), body)
+    status, out = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]), body,
+                        save_field=lambda f: FIELDS.put_item(Item=_to_ddb(f)))
+    if path == "/scan" and status == 200:
+        try:
+            attach_sent_alerts(out)
+        except Exception as e:  # dashboard still works with freshly generated advice
+            print(f"attach alerts failed: {e}")
     if path == "/ask" and status == 200:
         try:
             out["answer"]["audio_url"] = voice(out["answer"]["text"], f"answers/{uuid.uuid4().hex}.mp3")

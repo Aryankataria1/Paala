@@ -1,0 +1,102 @@
+<#
+  Paala: one-command deploy to AWS.
+
+    .\deploy.ps1 -AlertEmail you@example.com
+
+  1. Builds and deploys the SAM stack (Lambda, EventBridge, DynamoDB, S3, SNS, API Gateway)
+  2. Loads the demo farmers into DynamoDB
+  3. Publishes the dashboard to AWS Amplify Hosting, pointed at the live API
+  4. Runs the frost scan for the 11-12 Jan 2026 replay night (Bedrock + Polly + SNS)
+  5. Smoke-tests the live API and prints the links
+
+  Needs: AWS CLI (signed in: `aws login`), SAM CLI, Python 3.13.
+  Re-running is safe: it updates the same stack and Amplify app.
+#>
+param(
+  [string]$AlertEmail = "",
+  [string]$Region = "ap-south-1",
+  [string]$Stack = "paala",
+  [string]$AmplifyAppName = "paala"
+)
+$ErrorActionPreference = "Stop"
+$Root = $PSScriptRoot
+$Work = Join-Path $env:TEMP "paala-deploy"
+New-Item -ItemType Directory -Force $Work | Out-Null
+
+function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
+function Invoke-Aws { $out = & aws.exe @args --region $Region --output json; if ($LASTEXITCODE -ne 0) { throw "aws $($args -join ' ') failed" }; if ($out) { $out | Out-String | ConvertFrom-Json } }
+
+Step "Checking AWS sign-in"
+$who = Invoke-Aws sts get-caller-identity
+Write-Host "Account $($who.Account)"
+cmd /c "aws lambda list-functions --max-items 1 --region $Region >nul 2>&1"
+if ($LASTEXITCODE -ne 0) { throw "AWS services are not enabled on this account yet (activation pending). Try again once it is active." }
+
+Step "Building and deploying the SAM stack '$Stack'"
+Push-Location (Join-Path $Root "backend")
+try {
+  sam build
+  if ($LASTEXITCODE -ne 0) { throw "sam build failed" }
+  sam deploy --stack-name $Stack --resolve-s3 --capabilities CAPABILITY_IAM --region $Region `
+    --no-confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "AlertEmail=$AlertEmail"
+  if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }
+} finally { Pop-Location }
+
+$outputs = @{}
+(Invoke-Aws cloudformation describe-stacks --stack-name $Stack).Stacks[0].Outputs | ForEach-Object { $outputs[$_.OutputKey] = $_.OutputValue }
+$Api = $outputs["ApiUrl"]
+Write-Host "API: $Api"
+
+Step "Loading demo farmers into DynamoDB"
+$req = Join-Path $Work "seed.json"
+python (Join-Path $Root "backend\scripts\ddb_seed_request.py") $outputs["FieldsTableName"] $req
+Invoke-Aws dynamodb batch-write-item --request-items "file://$req" | Out-Null
+
+Step "Publishing the dashboard to AWS Amplify"
+$site = Join-Path $Work "site"
+if (Test-Path $site) { Remove-Item -Recurse -Force $site }
+Copy-Item -Recurse (Join-Path $Root "frontend") $site
+Set-Content -Encoding utf8 (Join-Path $site "config.js") @"
+window.PAALA_API = "$Api";
+window.PAALA_AWS_TRANSCRIBE = true;
+"@
+$zip = Join-Path $Work "site.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Compress-Archive -Path (Join-Path $site "*") -DestinationPath $zip
+
+$app = (Invoke-Aws amplify list-apps).apps | Where-Object { $_.name -eq $AmplifyAppName } | Select-Object -First 1
+if (-not $app) { $app = (Invoke-Aws amplify create-app --name $AmplifyAppName --platform WEB).app }
+$branches = (Invoke-Aws amplify list-branches --app-id $app.appId).branches
+if (-not ($branches | Where-Object { $_.branchName -eq "main" })) { Invoke-Aws amplify create-branch --app-id $app.appId --branch-name main | Out-Null }
+$dep = Invoke-Aws amplify create-deployment --app-id $app.appId --branch-name main
+Invoke-WebRequest -Uri $dep.zipUploadUrl -Method Put -InFile $zip -ContentType "application/zip" -UseBasicParsing | Out-Null
+Invoke-Aws amplify start-deployment --app-id $app.appId --branch-name main --job-id $dep.jobId | Out-Null
+do {
+  Start-Sleep -Seconds 5
+  $status = (Invoke-Aws amplify get-job --app-id $app.appId --branch-name main --job-id $dep.jobId).job.summary.status
+  Write-Host "  Amplify: $status"
+} while ($status -in @("PENDING", "PROVISIONING", "RUNNING"))
+if ($status -ne "SUCCEED") { throw "Amplify deployment $status" }
+$Site = "https://main.$($app.defaultDomain)"
+
+Step "Running the frost scan for the replay night (Bedrock + Polly + SNS)"
+$payload = Join-Path $Work "payload.json"
+Set-Content -Encoding ascii $payload '{"night": "demo"}'
+$scanOut = Join-Path $Work "scan-out.json"
+Invoke-Aws lambda invoke --function-name $outputs["NightlyScanFunctionName"] --payload "fileb://$payload" $scanOut | Out-Null
+Write-Host (Get-Content $scanOut -Raw)
+
+Step "Smoke-testing the live API"
+$scan = Invoke-RestMethod "$Api/scan?night=demo"
+$ok = @($scan.results | Where-Object { -not $_.error }).Count
+$voiced = @($scan.results | Where-Object { $_.audio_url }).Count
+Write-Host "  /scan: $ok of $(@($scan.results).Count) fields checked, $voiced with Polly voice"
+$ask = Invoke-RestMethod "$Api/ask" -Method Post -ContentType "application/json; charset=utf-8" `
+  -Body ([Text.Encoding]::UTF8.GetBytes('{"farmer_id":"f006","night":"demo","question":"Should I irrigate tonight?"}'))
+Write-Host "  /ask answered by: $($ask.answer.source)$(if ($ask.answer.audio_url) { ' + Polly voice' })"
+
+Step "Done"
+Write-Host "Dashboard : $Site" -ForegroundColor Green
+Write-Host "Frost demo: $Site/?night=demo&field=f006" -ForegroundColor Green
+Write-Host "API       : $Api"
+if ($AlertEmail) { Write-Host "Check $AlertEmail for the SNS 'Subscription Confirmation' email and click Confirm, then re-run the scan." -ForegroundColor Yellow }

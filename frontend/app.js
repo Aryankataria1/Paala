@@ -298,6 +298,87 @@ document.querySelectorAll(".night-toggle button").forEach((b) => b.addEventListe
   load(b.dataset.night);
 }));
 
+// ---------- register a field ----------
+const STAGE_EN = (k) => k.replace("_", " ");
+let crops = null, newPin = null, newLatLng = null;
+
+async function openAdd() {
+  const dlg = $("#addDialog"), form = $("#addForm");
+  if (!crops) crops = await (await fetch(`${API}/crops`)).json();
+  form.elements.crop.innerHTML = Object.entries(crops).map(([k, c]) =>
+    `<option value="${k}">${esc(c.name_en)} · ${esc(c.name_hi)}</option>`).join("");
+  const fillStages = () => {
+    form.elements.stage.innerHTML = Object.entries(crops[form.elements.crop.value].stages).map(([k, st]) =>
+      `<option value="${k}">${esc(STAGE_EN(k))} · ${esc(st.label_hi)}</option>`).join("");
+  };
+  form.elements.crop.onchange = fillStages;
+  fillStages();
+  $("#addError").textContent = "";
+  dlg.showModal();
+}
+
+function setLocation(latlng) {
+  newLatLng = latlng;
+  if (newPin) newPin.setLatLng(latlng); else newPin = L.marker(latlng).addTo(map);
+  const t = $("#locText");
+  t.textContent = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
+  t.classList.add("set");
+}
+
+function closeAdd() {
+  $("#addDialog").close();
+  if (newPin) { newPin.remove(); newPin = null; }
+  newLatLng = null;
+  $("#locText").textContent = "Not set yet";
+  $("#locText").classList.remove("set");
+}
+
+$("#addBtn").onclick = openAdd;
+$("#addCancel").onclick = closeAdd;
+$("#useLoc").onclick = () => navigator.geolocation.getCurrentPosition(
+  (p) => { setLocation(L.latLng(p.coords.latitude, p.coords.longitude)); map.setView(newLatLng, 10); },
+  () => ($("#addError").textContent = "Could not get your location. Click the map instead."));
+
+// Let the officer click the map while the form is open: dim the form, take one click, bring it back.
+$("#pickMap").onclick = startPlacing;
+function startPlacing() {
+  $("#addDialog").classList.add("placing");
+  const hint = document.createElement("div");
+  hint.className = "place-hint"; hint.textContent = "Click the field's location on the map";
+  $(".stage").appendChild(hint);
+  $("#addDialog").close();
+  map.once("click", (e) => {
+    hint.remove();
+    setLocation(e.latlng);
+    $("#addDialog").classList.remove("placing");
+    $("#addDialog").showModal();
+  });
+}
+
+$("#addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.target, err = $("#addError");
+  if (!newLatLng) { err.textContent = "Please set the field's location."; return; }
+  $("#addSave").disabled = true;
+  try {
+    const res = await fetch(`${API}/fields`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: form.elements.name.value, village: form.elements.village.value,
+        crop: form.elements.crop.value, stage: form.elements.stage.value, lat: newLatLng.lat, lon: newLatLng.lng }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    form.reset();
+    closeAdd();
+    await load(currentNight);
+    select(data.farmer_id);
+  } catch (ex) {
+    err.textContent = `Could not save: ${ex.message}`;
+  } finally {
+    $("#addSave").disabled = false;
+  }
+};
+
 // Deep links for demos: ?night=demo&field=f006&ask=धुआं कब करना है?
 (async () => {
   const p = new URLSearchParams(location.search);

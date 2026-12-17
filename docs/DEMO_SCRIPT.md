@@ -74,6 +74,11 @@ in the AWS console, region ap-south-1:
 
 ---
 
-**Before recording:** deploy, seed DynamoDB, invoke `NightlyScanFunction` once with
-`{"night": "demo"}` so real alerts, mp3s and emails exist, and set
-`window.PAALA_AWS_TRANSCRIBE = true` in the deployed `config.js`.
+**Before recording:** run `deploy.ps1 -AlertEmail <your email>`, confirm the SNS
+subscription email, then run the scan once more so the alert email arrives on camera:
+`aws lambda invoke --function-name <NightlyScanFunctionName> --payload fileb://payload.json out.json`
+(payload `{"night": "demo"}`). Open `<live site>/?night=demo&field=f006` to start on the frost replay.
+
+**If you have 10 spare seconds:** show **Register a farmer's field**. Type a name, pick
+mustard at flowering, click the map, and save. The new field appears with tonight's risk
+straight away.

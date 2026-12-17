@@ -1,6 +1,6 @@
 # Paala (पाला): a frost warning that reaches the farmer by 5 PM
 
-**Team:** _<team name, members>_ · **Repo:** _<GitHub link>_ · **Video:** _<YouTube link>_ · **Live:** _<Amplify URL>_
+**Built by:** Aryan Kataria (solo) · **Repo:** https://github.com/Aryankataria1/Paala · **Video:** _<YouTube link>_ · **Live:** _<Amplify URL>_
 
 ## The problem
 
@@ -42,7 +42,10 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    सिंचाई करूं?"* (Should I water tonight?). Amazon Transcribe converts the Hindi
    speech to text, Bedrock answers about **their own field tonight**, and Polly
    speaks the reply. Off-topic questions are sent to the local Krishi Vigyan Kendra.
-7. **Dashboard** for a farmer-producer organisation or KVK officer. It shows every
+7. **Field registration.** A farmer-producer organisation (FPO) or KVK officer registers
+   a farmer in under a minute: name, village, crop, growth stage, and the field's location
+   picked on the map. Paala checks that field from the very next evening.
+8. **Dashboard** for the FPO or KVK officer. It shows every
    field on a map, a list sorted by risk, the night's temperature curve against
    the crop's damage limit, the reasons for the risk (clear sky, calm air), and the
    exact message each farmer received.
@@ -65,10 +68,10 @@ logic at work.
 | **Amazon Transcribe** | Turns the farmer's spoken Hindi question into text |
 | **Amazon S3** | Stores voice notes and question audio (deleted after 14 days) |
 | **Amazon SNS** | Delivers the alert |
-| **Amazon DynamoDB** | Registered fields and alert history |
+| **Amazon DynamoDB** | Registered fields and alert history (the exact message and voice note each farmer got) |
 | **Amazon API Gateway** | HTTP API for the dashboard (`/scan`, `/ask`, `/transcribe`, …) |
 | **AWS Amplify** | Hosts the dashboard |
-| **AWS SAM** | The whole stack is one `template.yaml`, deployed with `sam deploy` |
+| **AWS SAM** | The whole stack is one `template.yaml`; `deploy.ps1` deploys it, loads data and publishes the dashboard in one command |
 
 The architecture is serverless and event-driven. It costs nothing while idle,
 and one scan per evening covers every registered field.
@@ -92,5 +95,5 @@ World Dark Gray tiles. Demo farmers are fictional.
 
 ## AI tools used
 
-We used **Claude Code** (Anthropic) as an AI coding assistant for scaffolding,
-code and documentation. Every part was reviewed, run and tested by the team.
+I used **Claude Code** (Anthropic) as an AI coding assistant for parts of the code
+and documentation. I reviewed, ran and tested the project myself.

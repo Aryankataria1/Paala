@@ -1,6 +1,8 @@
 # Paala (पाला) – frost warnings for North Indian farmers
 
-> Built for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour, with AWS Builder Center).
+> Built by **Aryan Kataria** for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour, with AWS Builder Center).
+>
+> **Live dashboard:** _coming soon_ · **Demo video:** _coming soon_
 
 Every December and January, ground frost (*paala*) damages mustard, potato,
 chickpea, wheat and vegetable crops across Punjab, Haryana, UP and Rajasthan. The
@@ -58,6 +60,12 @@ wheat at tillering is about −6 °C.
 Critical temperatures in `backend/src/paala/crops.py` are prototype guideline
 values. They should be checked against KVK / ICAR advisories before real use.
 
+### Register a field
+
+An FPO or KVK officer clicks **Register a farmer's field**, enters the farmer's name and
+village, picks the crop and growth stage, and places the field on the map. The field is
+stored in DynamoDB and checked from the next evening's scan.
+
 ### Ask Paala
 
 A farmer can ask a follow-up by voice, such as *"क्या आज रात सिंचाई करूं?"*
@@ -92,18 +100,23 @@ across the demo farms. That is how the demo shows real alerts on a mild night.
 
 Without `PAALA_USE_BEDROCK=1`, advice comes from built-in Hindi templates.
 
-## Deploy to AWS
+## Deploy to AWS (one command)
 
-Requires the AWS CLI and SAM CLI with credentials configured. Region `ap-south-1`
-(Mumbai) is recommended. Enable access to Amazon Nova Lite in the Bedrock console first.
+Requires the AWS CLI (signed in with `aws login`), the SAM CLI and Python 3.13.
 
-```bash
-cd backend
-sam build
-sam deploy --guided            # set AlertEmail to receive demo alerts
-python scripts/seed_dynamodb.py <FieldsTableName from outputs>
-aws lambda invoke --function-name <NightlyScanFunctionName> out.json
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -AlertEmail you@example.com
 ```
+
+The script:
+1. deploys the SAM stack to `ap-south-1` (Mumbai)
+2. loads the demo farmers into DynamoDB
+3. publishes the dashboard to AWS Amplify Hosting, pointed at the live API
+4. runs the frost scan for the 11–12 Jan 2026 replay night (Bedrock, Polly and SNS)
+5. smoke-tests the live API and prints the dashboard link
+
+Confirm the SNS subscription email to receive alerts. Bedrock is called on demand in
+`us-east-1` (Amazon Nova Lite). Re-running the script updates the same stack and app.
 
 ## Repository layout
 
@@ -115,7 +128,8 @@ backend/
   data/            seed farmers (demo data)
   scripts/         local runner, DynamoDB seeder
   tests/           unit tests
-frontend/          dashboard: map, overnight chart, Hindi message + voice (static, Amplify-hostable)
+frontend/          dashboard: map, overnight chart, Hindi message + voice, Ask Paala, field registration
+deploy.ps1         one-command deploy to AWS (SAM + data + Amplify + smoke test)
 ```
 
 ## Roadmap
@@ -123,3 +137,7 @@ frontend/          dashboard: map, overnight chart, Hindi message + voice (stati
 - WhatsApp or IVR call delivery
 - Punjabi and Rajasthani voices
 - Calibrate the canopy model against field sensor data
+
+## License
+
+MIT, see [LICENSE](LICENSE). Weather data: Open-Meteo (CC BY 4.0).

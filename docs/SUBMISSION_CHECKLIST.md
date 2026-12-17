@@ -3,7 +3,7 @@
 Deadline: **Sunday 20 Dec 2026, midnight IST.** Target: submit by **Sunday 6 PM**.
 Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 
-## Eligibility (every team member, on their own account)
+## Eligibility (solo team: Aryan Kataria)
 
 - [ ] Registered on WeMakeDevs and **checked in** to Winter Hacks
 - [ ] AWS Builder Center profile created (free, no card needed)
@@ -28,7 +28,7 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 ## Hard rules
 
 - [x] Repo created during the event (first commit 17 Dec 2026). Keep committing daily.
-- [ ] Repo is **public** on GitHub before submitting
+- [x] Repo is **public** on GitHub: https://github.com/Aryankataria1/Paala
 - [ ] Video shows AWS in use: console screens and live calls, not just logos
 - [ ] Every feature mentioned in the writeup appears in the video
 - [ ] Writeup lists the AI coding tools used (see WRITEUP.md)
@@ -42,7 +42,9 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [x] Replay of the real frost night of 11–12 Jan 2026
 - [x] Map dashboard
 - [x] Ask Paala (voice and text questions)
-- [ ] AWS account + `sam deploy` (Mumbai, ap-south-1)
+- [x] Field registration (dashboard form + POST /fields)
+- [x] One-command deploy script (deploy.ps1)
+- [ ] AWS account active, then run deploy.ps1 (Mumbai, ap-south-1)
 - [ ] Bedrock Nova Lite access enabled; Polly, Transcribe and SNS email tested live
 - [ ] Dashboard hosted on Amplify (live URL in the README)
 - [x] Architecture diagram (docs/architecture.svg) and README screenshots

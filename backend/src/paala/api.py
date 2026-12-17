@@ -5,18 +5,42 @@ GET /scan?night=tonight|demo|YYYY-MM-DD   run the frost scan for every field
 GET /risk?lat=&lon=&crop=&stage=[&night=]  one-off check for any location
 GET /crops                        supported crops and stages
 POST /ask {farmer_id, question, night?}   answer a farmer's question in Hindi
+POST /fields {name, village, lat, lon, crop, stage}   register a farmer's field
 """
+
+import uuid
 
 from .advice import make_advice
 from .ask import answer
-from .crops import CROPS
+from .crops import CROPS, get_stage
 from .forecast import get_overnight
 from .risk import assess
 from .scan import parse_night, scan_all, scan_field
 
 
-def route(path: str, q: dict, load_fields, body: dict | None = None) -> tuple[int, object]:
+def new_field(body: dict) -> dict:
+    """Validate a registration and return the field record to store."""
+    name = str(body.get("name", "")).strip()
+    village = str(body.get("village", "")).strip()
+    if not (1 <= len(name) <= 40 and 1 <= len(village) <= 40):
+        raise ValueError("name and village are required (max 40 characters)")
+    lat, lon = round(float(body["lat"]), 4), round(float(body["lon"]), 4)
+    if not (6 <= lat <= 37.5 and 68 <= lon <= 97.5):
+        raise ValueError("location must be in India")
+    get_stage(body["crop"], body["stage"])  # raises ValueError if unknown
+    return {"farmer_id": "f" + uuid.uuid4().hex[:8], "name": name, "village": village,
+            "lat": lat, "lon": lon, "crop": body["crop"], "stage": body["stage"], "lang": "hi"}
+
+
+def route(path: str, q: dict, load_fields, body: dict | None = None,
+          save_field=None) -> tuple[int, object]:
     try:
+        if path == "/fields" and body is not None:
+            if save_field is None:
+                return 405, {"error": "registration not available"}
+            field = new_field(body)
+            save_field(field)
+            return 201, field
         if path == "/ask":
             if body is None:
                 return 405, {"error": "use POST"}

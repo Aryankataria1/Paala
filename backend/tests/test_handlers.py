@@ -1,0 +1,89 @@
+"""Lambda handler logic with AWS clients faked (no AWS account or boto3 needed)."""
+
+import json
+import pathlib
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+sys.modules.setdefault("boto3", mock.MagicMock())
+
+import handlers  # noqa: E402
+
+FARMERS = [
+    {"farmer_id": "f1", "name": "हरदेव", "village": "श्रीगंगानगर", "lat": 29.9, "lon": 73.88,
+     "crop": "chickpea", "stage": "flowering"},
+    {"farmer_id": "f2", "name": "सुखविंदर", "village": "बठिंडा", "lat": 30.2, "lon": 74.95,
+     "crop": "wheat", "stage": "tillering"},
+]
+
+
+def result(fid, level):
+    return {"farmer_id": fid, "farmer": FARMERS[0 if fid == "f1" else 1],
+            "risk": {"level": level}, "advice": {"text": f"advice {fid}", "source": "template"}}
+
+
+class HandlerTests(unittest.TestCase):
+    def setUp(self):
+        self.fields, self.alerts = mock.MagicMock(), mock.MagicMock()
+        self.fields.scan.return_value = {"Items": FARMERS}
+        self.sns = mock.MagicMock()
+        patches = [
+            mock.patch.object(handlers, "FIELDS", self.fields),
+            mock.patch.object(handlers, "ALERTS", self.alerts),
+            mock.patch.object(handlers, "sns", self.sns),
+            mock.patch.object(handlers, "TOPIC_ARN", "arn:topic"),
+            mock.patch.object(handlers, "voice", return_value="https://s3/audio.mp3"),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_nightly_scan_alerts_only_at_risk_fields(self):
+        with mock.patch.object(handlers, "scan_all", return_value=[result("f1", "SEVERE"), result("f2", "SAFE")]):
+            out = handlers.nightly_scan({"night": "demo"}, None)
+        self.assertEqual(out, {"night": "2026-01-11", "scanned": 2, "alerts_sent": 1, "errors": 0})
+        self.sns.publish.assert_called_once()
+        subject = self.sns.publish.call_args.kwargs["Subject"]
+        self.assertTrue(subject.isascii())  # SNS subjects must be ASCII
+        self.assertIn("https://s3/audio.mp3", self.sns.publish.call_args.kwargs["Message"])
+        stored = [c.kwargs["Item"] for c in self.alerts.put_item.call_args_list]
+        self.assertEqual([a["night"] for a in stored], ["2026-01-11", "2026-01-11"])
+        self.assertIn("audio_url", stored[0])
+        self.assertNotIn("audio_url", stored[1])
+
+    def test_polly_failure_still_sends_text_alert(self):
+        with mock.patch.object(handlers, "scan_all", return_value=[result("f1", "SEVERE")]), \
+             mock.patch.object(handlers, "voice", side_effect=RuntimeError("polly down")):
+            out = handlers.nightly_scan({}, None)
+        self.assertEqual(out["alerts_sent"], 1)
+
+    def test_dashboard_shows_the_message_that_was_sent(self):
+        self.alerts.scan.return_value = {"Items": [
+            {"farmer_id": "f1", "ts": 100, "night": "2026-01-11", "advice": {"text": "old"}},
+            {"farmer_id": "f1", "ts": 200, "night": "2026-01-11", "advice": {"text": "sent"},
+             "audio_url": "https://s3/a.mp3"},
+            {"farmer_id": "f2", "ts": 300, "night": "2026-01-10", "advice": {"text": "other night"}},
+        ]}
+        body = {"night": "2026-01-11", "results": [result("f1", "SEVERE"), result("f2", "SAFE")]}
+        handlers.attach_sent_alerts(body)
+        self.assertEqual(body["results"][0]["advice"]["text"], "sent")
+        self.assertEqual(body["results"][0]["audio_url"], "https://s3/a.mp3")
+        self.assertEqual(body["results"][1]["advice"]["text"], "advice f2")
+
+    def test_api_registers_field_in_dynamodb(self):
+        event = {"rawPath": "/fields", "requestContext": {"http": {"method": "POST"}},
+                 "body": json.dumps({"name": "राम", "village": "हिसार", "lat": 29.15, "lon": 75.72,
+                                     "crop": "mustard", "stage": "flowering"})}
+        resp = handlers.api(event, None)
+        self.assertEqual(resp["statusCode"], 201)
+        self.fields.put_item.assert_called_once()
+
+    def test_api_rejects_bad_json(self):
+        event = {"rawPath": "/ask", "requestContext": {"http": {"method": "POST"}}, "body": "{nope"}
+        self.assertEqual(handlers.api(event, None)["statusCode"], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,6 +27,8 @@
 
     <section class="summary" id="summary" aria-live="polite"></section>
 
+    <button class="add-btn" id="addBtn">＋ Register a farmer's field</button>
+
     <section class="list" id="list">
       <div class="loading">Scanning fields…</div>
     </section>
@@ -40,6 +42,31 @@
     <div id="map" aria-label="Map of registered fields"></div>
     <section class="detail" id="detail" hidden></section>
   </main>
+
+  <dialog id="addDialog" aria-labelledby="addTitle">
+    <form method="dialog" id="addForm">
+      <h2 id="addTitle">Register a field</h2>
+      <p class="hint">Paala will check this field every evening and warn the farmer in Hindi.</p>
+      <label>Farmer's name <input name="name" lang="hi" required maxlength="40" placeholder="e.g. गुरप्रीत"></label>
+      <label>Village / town <input name="village" lang="hi" required maxlength="40" placeholder="e.g. लुधियाना"></label>
+      <div class="row">
+        <label>Crop <select name="crop" required></select></label>
+        <label>Growth stage <select name="stage" required></select></label>
+      </div>
+      <label>Field location
+        <span class="loc" id="locText">Not set yet</span>
+      </label>
+      <div class="row">
+        <button type="button" class="ghost" id="pickMap">🗺 Pick on map</button>
+        <button type="button" class="ghost" id="useLoc">📍 Use my location</button>
+      </div>
+      <p class="form-error" id="addError" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="ghost" id="addCancel">Cancel</button>
+        <button type="submit" class="primary" id="addSave" value="save">Save and check tonight</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>

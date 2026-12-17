@@ -21,8 +21,17 @@ SEED = ROOT / "data" / "seed_farmers.json"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
 
 
+LOCAL = ROOT / "data" / "local_fields.json"  # fields registered while running locally (gitignored)
+
+
 def load_fields():
-    return json.loads(SEED.read_text(encoding="utf-8"))
+    extra = json.loads(LOCAL.read_text(encoding="utf-8")) if LOCAL.exists() else []
+    return json.loads(SEED.read_text(encoding="utf-8")) + extra
+
+
+def save_field(field):
+    extra = json.loads(LOCAL.read_text(encoding="utf-8")) if LOCAL.exists() else []
+    LOCAL.write_text(json.dumps(extra + [field], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -45,7 +54,7 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         except json.JSONDecodeError:
             return self._json(400, {"error": "invalid JSON"})
-        self._json(*route(url.path[4:], {}, load_fields, body))
+        self._json(*route(url.path[4:], {}, load_fields, body, save_field=save_field))
 
     def _json(self, status, body):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
