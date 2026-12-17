@@ -47,7 +47,7 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [x] Deployed to AWS (ap-south-1): Lambda, EventBridge, DynamoDB, S3, Polly, SNS, API Gateway, Amplify
 - [x] Polly voice tested live (S3 link HTTP 200, audio/mpeg)
 - [ ] Bedrock + Transcribe: waiting for AWS new-account verification
-- [ ] SNS email subscription confirmed and alert email received
+- [x] SNS email subscription confirmed; demo scan sent 5 alert emails
 - [x] Dashboard live on Amplify: https://main.d1atticl6qewds.amplifyapp.com
 - [x] Architecture diagram (docs/architecture.svg) and README screenshots
 - [ ] Video recorded, uploaded, link checked
