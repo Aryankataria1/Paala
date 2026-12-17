@@ -1,6 +1,6 @@
 # Paala (पाला): a frost warning that reaches the farmer by 5 PM
 
-**Built by:** Aryan Kataria (solo) · **Repo:** https://github.com/Aryankataria1/Paala · **Video:** _<YouTube link>_ · **Live:** _<Amplify URL>_
+**Built by:** Aryan Kataria (solo) · **Repo:** https://github.com/Aryankataria1/Paala · **Video:** _<YouTube link>_ · **Live:** https://main.d1atticl6qewds.amplifyapp.com
 
 ## The problem
 

@@ -34,7 +34,8 @@ class HandlerTests(unittest.TestCase):
             mock.patch.object(handlers, "ALERTS", self.alerts),
             mock.patch.object(handlers, "sns", self.sns),
             mock.patch.object(handlers, "TOPIC_ARN", "arn:topic"),
-            mock.patch.object(handlers, "voice", return_value="https://s3/audio.mp3"),
+            mock.patch.object(handlers, "voice", side_effect=lambda text, key: key),
+            mock.patch.object(handlers, "presign", side_effect=lambda key: f"https://s3/{key}"),
         ]
         for p in patches:
             p.start()
@@ -47,11 +48,11 @@ class HandlerTests(unittest.TestCase):
         self.sns.publish.assert_called_once()
         subject = self.sns.publish.call_args.kwargs["Subject"]
         self.assertTrue(subject.isascii())  # SNS subjects must be ASCII
-        self.assertIn("https://s3/audio.mp3", self.sns.publish.call_args.kwargs["Message"])
+        self.assertIn("https://s3/alerts/f1/", self.sns.publish.call_args.kwargs["Message"])
         stored = [c.kwargs["Item"] for c in self.alerts.put_item.call_args_list]
         self.assertEqual([a["night"] for a in stored], ["2026-01-11", "2026-01-11"])
-        self.assertIn("audio_url", stored[0])
-        self.assertNotIn("audio_url", stored[1])
+        self.assertTrue(stored[0]["audio_key"].startswith("alerts/f1/"))
+        self.assertNotIn("audio_key", stored[1])
 
     def test_polly_failure_still_sends_text_alert(self):
         with mock.patch.object(handlers, "scan_all", return_value=[result("f1", "SEVERE")]), \
@@ -63,13 +64,13 @@ class HandlerTests(unittest.TestCase):
         self.alerts.scan.return_value = {"Items": [
             {"farmer_id": "f1", "ts": 100, "night": "2026-01-11", "advice": {"text": "old"}},
             {"farmer_id": "f1", "ts": 200, "night": "2026-01-11", "advice": {"text": "sent"},
-             "audio_url": "https://s3/a.mp3"},
+             "audio_key": "alerts/f1/200.mp3"},
             {"farmer_id": "f2", "ts": 300, "night": "2026-01-10", "advice": {"text": "other night"}},
         ]}
         body = {"night": "2026-01-11", "results": [result("f1", "SEVERE"), result("f2", "SAFE")]}
         handlers.attach_sent_alerts(body)
         self.assertEqual(body["results"][0]["advice"]["text"], "sent")
-        self.assertEqual(body["results"][0]["audio_url"], "https://s3/a.mp3")
+        self.assertEqual(body["results"][0]["audio_url"], "https://s3/alerts/f1/200.mp3")
         self.assertEqual(body["results"][1]["advice"]["text"], "advice f2")
 
     def test_api_registers_field_in_dynamodb(self):

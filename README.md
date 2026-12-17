@@ -2,7 +2,7 @@
 
 > Built by **Aryan Kataria** for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour, with AWS Builder Center).
 >
-> **Live dashboard:** _coming soon_ · **Demo video:** _coming soon_
+> **Live dashboard:** https://main.d1atticl6qewds.amplifyapp.com · **Frost-night demo:** [https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006](https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006) · **Demo video:** _coming soon_
 
 Every December and January, ground frost (*paala*) damages mustard, potato,
 chickpea, wheat and vegetable crops across Punjab, Haryana, UP and Rajasthan. The

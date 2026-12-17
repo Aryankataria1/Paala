@@ -19,6 +19,8 @@ param(
   [string]$AmplifyAppName = "paala"
 )
 $ErrorActionPreference = "Stop"
+$env:AWS_CLI_FILE_ENCODING = "UTF-8"   # seed data contains Hindi names
+$env:PYTHONUTF8 = "1"
 $Root = $PSScriptRoot
 $Work = Join-Path $env:TEMP "paala-deploy"
 New-Item -ItemType Directory -Force $Work | Out-Null
@@ -37,8 +39,10 @@ Push-Location (Join-Path $Root "backend")
 try {
   sam build
   if ($LASTEXITCODE -ne 0) { throw "sam build failed" }
-  sam deploy --stack-name $Stack --resolve-s3 --capabilities CAPABILITY_IAM --region $Region `
-    --no-confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "AlertEmail=$AlertEmail"
+  $samArgs = @("deploy", "--stack-name", $Stack, "--resolve-s3", "--capabilities", "CAPABILITY_IAM",
+    "--region", $Region, "--no-confirm-changeset", "--no-fail-on-empty-changeset")
+  if ($AlertEmail) { $samArgs += @("--parameter-overrides", "AlertEmail=$AlertEmail") }
+  sam @samArgs
   if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }
 } finally { Pop-Location }
 
@@ -91,6 +95,11 @@ $scan = Invoke-RestMethod "$Api/scan?night=demo"
 $ok = @($scan.results | Where-Object { -not $_.error }).Count
 $voiced = @($scan.results | Where-Object { $_.audio_url }).Count
 Write-Host "  /scan: $ok of $(@($scan.results).Count) fields checked, $voiced with Polly voice"
+$firstVoice = @($scan.results | Where-Object { $_.audio_url })[0]
+if ($firstVoice) {
+  $audio = Invoke-WebRequest $firstVoice.audio_url -Method Head -UseBasicParsing
+  Write-Host "  Polly voice link: HTTP $($audio.StatusCode) $($audio.Headers['Content-Type'])"
+}
 $ask = Invoke-RestMethod "$Api/ask" -Method Post -ContentType "application/json; charset=utf-8" `
   -Body ([Text.Encoding]::UTF8.GetBytes('{"farmer_id":"f006","night":"demo","question":"Should I irrigate tonight?"}'))
 Write-Host "  /ask answered by: $($ask.answer.source)$(if ($ask.answer.audio_url) { ' + Polly voice' })"

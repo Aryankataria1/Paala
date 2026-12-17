@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import boto3
+from botocore.config import Config
 
 from paala.api import route
 from paala.scan import parse_night, scan_all
@@ -30,7 +31,10 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 polly = boto3.client("polly")
 transcribe = boto3.client("transcribe")
-s3 = boto3.client("s3")
+REGION = os.environ.get("AWS_REGION", "ap-south-1")
+# Regional endpoint + SigV4, so presigned links validate in ap-south-1.
+s3 = boto3.client("s3", region_name=REGION, endpoint_url=f"https://s3.{REGION}.amazonaws.com",
+                  config=Config(signature_version="s3v4"))
 sns = boto3.client("sns")
 
 
@@ -43,13 +47,18 @@ def _from_ddb(obj):
 
 
 def voice(text: str, key: str) -> str:
-    """Synthesize Hindi speech with Polly, store it in S3, return a 7-day link."""
+    """Synthesize Hindi speech with Polly and store it in S3. Returns the S3 key."""
     audio = polly.synthesize_speech(Text=text, OutputFormat="mp3", VoiceId="Kajal",
                                     Engine="neural", LanguageCode="hi-IN")
     s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=audio["AudioStream"].read(),
                   ContentType="audio/mpeg")
+    return key
+
+
+def presign(key: str) -> str:
+    """Fresh short-lived link, made on every request (Lambda role credentials are short-lived)."""
     return s3.generate_presigned_url("get_object", Params={"Bucket": AUDIO_BUCKET, "Key": key},
-                                     ExpiresIn=7 * 24 * 3600)
+                                     ExpiresIn=3600)
 
 
 def nightly_scan(event, context):
@@ -71,12 +80,12 @@ def nightly_scan(event, context):
                  "village": farmer["village"], "crop": farmer["crop"]}
         if risk["level"] in ("SEVERE", "WARNING"):
             try:
-                alert["audio_url"] = voice(advice["text"], f"alerts/{farmer['farmer_id']}/{alert['ts']}.mp3")
+                alert["audio_key"] = voice(advice["text"], f"alerts/{farmer['farmer_id']}/{alert['ts']}.mp3")
             except Exception as e:  # the text alert still goes out
                 print(f"polly failed {farmer['farmer_id']}: {e}")
             if TOPIC_ARN:
                 try:
-                    listen = f"\n\nसुनें: {alert['audio_url']}" if "audio_url" in alert else ""
+                    listen = f"\n\nसुनें: {presign(alert['audio_key'])}" if "audio_key" in alert else ""
                     sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} frost alert - {farmer['farmer_id']}",
                                 Message=f"{advice['text']}{listen}")
                     sent += 1
@@ -105,8 +114,8 @@ def attach_sent_alerts(body: dict) -> dict:
         if a and "advice" in r:
             r["advice"] = a["advice"]
             r["sent_at"] = a["ts"]
-            if a.get("audio_url"):
-                r["audio_url"] = a["audio_url"]
+            if a.get("audio_key"):
+                r["audio_url"] = presign(a["audio_key"])
     return body
 
 
@@ -177,7 +186,7 @@ def api(event, context):
             print(f"attach alerts failed: {e}")
     if path == "/ask" and status == 200:
         try:
-            out["answer"]["audio_url"] = voice(out["answer"]["text"], f"answers/{uuid.uuid4().hex}.mp3")
+            out["answer"]["audio_url"] = presign(voice(out["answer"]["text"], f"answers/{uuid.uuid4().hex}.mp3"))
         except Exception as e:  # answer still works without audio
             print(f"polly failed: {e}")
     return _resp(status, out)

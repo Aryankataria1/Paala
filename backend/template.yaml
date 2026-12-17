@@ -36,7 +36,7 @@ Globals:
         PAALA_BEDROCK_REGION: !Ref BedrockRegion
 
 Resources:
-  ServerlessHttpApi:
+  PaalaHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
@@ -115,18 +115,18 @@ Resources:
                 - transcribe:GetTranscriptionJob
               Resource: "*"
       Events:
-        Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref ServerlessHttpApi}}
-        AddField: {Type: HttpApi, Properties: {Path: /fields, Method: POST, ApiId: !Ref ServerlessHttpApi}}
-        Alerts: {Type: HttpApi, Properties: {Path: /alerts, Method: GET, ApiId: !Ref ServerlessHttpApi}}
-        Risk: {Type: HttpApi, Properties: {Path: /risk, Method: GET, ApiId: !Ref ServerlessHttpApi}}
-        Scan: {Type: HttpApi, Properties: {Path: /scan, Method: GET, ApiId: !Ref ServerlessHttpApi}}
-        Crops: {Type: HttpApi, Properties: {Path: /crops, Method: GET, ApiId: !Ref ServerlessHttpApi}}
-        Ask: {Type: HttpApi, Properties: {Path: /ask, Method: POST, ApiId: !Ref ServerlessHttpApi}}
-        Transcribe: {Type: HttpApi, Properties: {Path: /transcribe, Method: POST, ApiId: !Ref ServerlessHttpApi}}
+        Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        AddField: {Type: HttpApi, Properties: {Path: /fields, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        Alerts: {Type: HttpApi, Properties: {Path: /alerts, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Risk: {Type: HttpApi, Properties: {Path: /risk, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Scan: {Type: HttpApi, Properties: {Path: /scan, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Crops: {Type: HttpApi, Properties: {Path: /crops, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Ask: {Type: HttpApi, Properties: {Path: /ask, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        Transcribe: {Type: HttpApi, Properties: {Path: /transcribe, Method: POST, ApiId: !Ref PaalaHttpApi}}
 
 Outputs:
   ApiUrl:
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+    Value: !Sub "https://${PaalaHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   FieldsTableName:
     Value: !Ref FieldsTable
   NightlyScanFunctionName:

@@ -44,8 +44,10 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [x] Ask Paala (voice and text questions)
 - [x] Field registration (dashboard form + POST /fields)
 - [x] One-command deploy script (deploy.ps1)
-- [ ] AWS account active, then run deploy.ps1 (Mumbai, ap-south-1)
-- [ ] Bedrock Nova Lite access enabled; Polly, Transcribe and SNS email tested live
-- [ ] Dashboard hosted on Amplify (live URL in the README)
+- [x] Deployed to AWS (ap-south-1): Lambda, EventBridge, DynamoDB, S3, Polly, SNS, API Gateway, Amplify
+- [x] Polly voice tested live (S3 link HTTP 200, audio/mpeg)
+- [ ] Bedrock + Transcribe: waiting for AWS new-account verification
+- [ ] SNS email subscription confirmed and alert email received
+- [x] Dashboard live on Amplify: https://main.d1atticl6qewds.amplifyapp.com
 - [x] Architecture diagram (docs/architecture.svg) and README screenshots
 - [ ] Video recorded, uploaded, link checked
