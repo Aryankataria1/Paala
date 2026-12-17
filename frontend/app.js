@@ -166,6 +166,7 @@ async function select(id, animate = true) {
         <button class="btn wa">Send on WhatsApp</button>
         <a class="btn ghost" href="farmer.html?id=${encodeURIComponent(f.farmer_id)}${currentNight === "demo" ? "&night=demo" : ""}" target="_blank" rel="noopener">Farmer's page ↗</a>
       </div>
+      <p class="wa-status muted" aria-live="polite"></p>
     </section>
 
     <section class="d-sec contacts">
@@ -181,7 +182,9 @@ async function select(id, animate = true) {
 
   $(".x", d).onclick = closeDetail;
   $(".play", d).onclick = () => speak(r.advice.text, r.audio_url);
-  $(".wa", d).onclick = () => sendWhatsApp(f);
+  const waBtn = $(".wa", d);
+  waBtn.onclick = () => sendWhatsApp(f, waBtn);
+  paalaStatus.then((st) => { if (st.whatsapp) waBtn.textContent = "Send WhatsApp voice alert"; });
   renderContacts(d, r);
   mountChat($(".chat-root", d), f.farmer_id, night);
   d.scrollTop = 0;
@@ -254,7 +257,25 @@ function renderContacts(d, r) {
   show();
 }
 
-async function sendWhatsApp(f) {
+// WhatsApp: when the Cloud API is set up, Paala sends the alert itself (voice note inside the
+// 24-hour window, otherwise the approved template whose "सुनें" button brings the voice note).
+// Without it, open WhatsApp with the message ready to send.
+async function sendWhatsApp(f, btn) {
+  const st = await paalaStatus;
+  if (st.whatsapp) {
+    const out = btn.closest(".d-sec").querySelector(".wa-status");
+    if (!f.phone_masked) { out.textContent = "Add the farmer's WhatsApp number below first."; return; }
+    btn.disabled = true; out.textContent = "Sending on WhatsApp…";
+    try {
+      const r = await postJSON("/whatsapp/send", { farmer_id: f.farmer_id, night: currentNight });
+      out.textContent = r.whatsapp === "voice"
+        ? `Sent to ${f.phone_masked}: Hindi voice note + text.`
+        : `Alert sent to ${f.phone_masked}. The voice note plays when they tap “सुनें”.`;
+    } catch (e) {
+      out.textContent = `Not sent: ${e.message}`;
+    } finally { btn.disabled = false; }
+    return;
+  }
   const w = window.open("", "_blank");
   try {
     const s = await getJSON(`/share?id=${encodeURIComponent(f.farmer_id)}&night=${currentNight}`);

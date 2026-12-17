@@ -79,9 +79,13 @@ the days since sowing. Chickpea sown on 25 Oct is *vegetative* on 18 Dec and tur
 
 - **Email:** each farmer's email gets its own SNS subscription with a filter policy on
   `farmer_id`, so they receive only their own alerts (after confirming once).
-- **WhatsApp:** *Send on WhatsApp* opens WhatsApp with the farmer's number and the Hindi
-  alert, voice-note link and a link to their page, ready to send. (Sending automatically
-  needs a WhatsApp Business account; see the roadmap.)
+- **WhatsApp, automatically, as a voice note:** at 5 PM Lambda sends the alert through the
+  WhatsApp Cloud API. If the farmer has messaged Paala in the last 24 hours they get the text
+  and a Polly **voice note**; otherwise WhatsApp only allows an approved template, so they get
+  the Hindi alert template with a **सुनें** button, and one tap brings the voice note. Farmers
+  can also message the Paala number with *"नमस्ते"* or any question and get a spoken answer
+  about their own field. Setup: [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md). Until it is
+  set up, *Send on WhatsApp* opens WhatsApp with the message ready to send.
 - Contacts can be added or changed later from the field's panel. The public API only
   returns them masked (`+91 ••••• •3210`).
 
@@ -167,12 +171,13 @@ frontend/          index.html: officer dashboard (map, risk list, season ruler, 
                    farmer.html: the farmer's Hindi page (risk, voice, 5-night outlook, Ask Paala)
 deploy.ps1         one-command deploy to AWS (SAM + data + Amplify + smoke test)
 send-demo-alerts.ps1  re-run the nightly scan on AWS to send fresh alert emails
+setup-whatsapp.ps1    one-time WhatsApp Cloud API setup (keys into SSM, template, redeploy)
 ```
 
 ## Roadmap
 
-- Automatic WhatsApp delivery (AWS End User Messaging Social + a WhatsApp Business number)
-  and IVR calls for basic phones
+- A verified WhatsApp Business number (beyond Meta's 5-recipient test number), and IVR calls
+  for basic phones
 - Officer sign-in (Amazon Cognito) so contacts are visible only to the farmer's FPO/KVK
 - Punjabi and Rajasthani voices
 - Calibrate the canopy model against field sensor data

@@ -52,9 +52,11 @@ function stopSpeaking() {
 // ---------- voice in: Amazon Transcribe when the account has it, else the browser ----------
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let useTranscribe = false;
-if (window.PAALA_AWS_TRANSCRIBE) {
-  getJSON("/status").then((s) => (useTranscribe = !!s.transcribe)).catch(() => {});
-}
+// What the deployed account can do right now (Transcribe, Bedrock, WhatsApp).
+const paalaStatus = window.PAALA_AWS_TRANSCRIBE
+  ? getJSON("/status").catch(() => ({}))
+  : Promise.resolve({});
+paalaStatus.then((s) => (useTranscribe = !!s.transcribe));
 const voiceInputAvailable = () => !!Recognition || !!(window.PAALA_AWS_TRANSCRIBE && window.MediaRecorder);
 
 let recorder = null;

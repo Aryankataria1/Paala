@@ -50,6 +50,9 @@ try {
     "--region", $Region, "--no-confirm-changeset", "--no-fail-on-empty-changeset")
   $overrides = @("SiteUrl=$Site")
   if ($AlertEmail) { $overrides += "AlertEmail=$AlertEmail" }
+  # WhatsApp is switched on by setup-whatsapp.ps1, which stores the phone number ID in SSM
+  $waId = (& cmd /c "aws ssm get-parameter --name /paala/whatsapp/phone_number_id --region $Region --query Parameter.Value --output text 2>nul")
+  if ($LASTEXITCODE -eq 0 -and $waId) { $overrides += "WhatsAppPhoneNumberId=$($waId.Trim())"; Write-Host "WhatsApp: on (phone number ID $($waId.Trim()))" }
   $samArgs += @("--parameter-overrides") + $overrides
   sam @samArgs
   if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }

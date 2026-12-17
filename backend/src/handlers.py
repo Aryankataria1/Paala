@@ -19,8 +19,11 @@ from decimal import Decimal
 import boto3
 from botocore.config import Config
 
+import whatsapp as wa
+from paala.advice import LEVEL_HI, hour_hi
 from paala.api import route, share_text
-from paala.scan import parse_night, scan_all
+from paala.ask import answer
+from paala.scan import outlook, parse_night, scan_all, scan_field
 
 ddb = boto3.resource("dynamodb")
 FIELDS = ddb.Table(os.environ.get("FIELDS_TABLE", "paala-fields"))
@@ -56,6 +59,14 @@ def voice(text: str, key: str) -> str:
     return key
 
 
+def voice_note(text: str, key: str) -> str:
+    """Polly OGG/Opus: the format WhatsApp shows as a voice note."""
+    audio = polly.synthesize_speech(Text=text, OutputFormat="ogg_opus", VoiceId="Kajal",
+                                    Engine="neural", LanguageCode="hi-IN")
+    s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=audio["AudioStream"].read(), ContentType="audio/ogg")
+    return key
+
+
 def presign(key: str) -> str:
     """Fresh short-lived link, made on every request (Lambda role credentials are short-lived)."""
     return s3.generate_presigned_url("get_object", Params={"Bucket": AUDIO_BUCKET, "Key": key},
@@ -80,25 +91,65 @@ def nightly_scan(event, context):
                  "level": risk["level"], "risk": risk, "advice": advice,
                  "village": farmer["village"], "crop": farmer["crop"]}
         if risk["level"] in ("SEVERE", "WARNING"):
-            try:
-                alert["audio_key"] = voice(advice["text"], f"alerts/{farmer['farmer_id']}/{alert['ts']}.mp3")
-            except Exception as e:  # the text alert still goes out
-                print(f"polly failed {farmer['farmer_id']}: {e}")
-            if TOPIC_ARN:
-                try:
-                    msg = share_text({**r, "audio_url": presign(alert["audio_key"]) if "audio_key" in alert else None},
-                                     SITE_URL)
-                    # farmer_id attribute: a farmer's own email subscription only receives their alerts
-                    sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} frost alert - {farmer['farmer_id']}",
-                                Message=msg, MessageAttributes={
-                                    "farmer_id": {"DataType": "String", "StringValue": farmer["farmer_id"]}})
-                    sent += 1
-                except Exception as e:
-                    print(f"sns failed {farmer['farmer_id']}: {e}")
+            sent += deliver(farmer, r, alert)
         ALERTS.put_item(Item=_to_ddb(alert))
     summary = {"night": night_key, "scanned": len(results), "alerts_sent": sent, "errors": errors}
     print(json.dumps(summary))
     return summary
+
+
+def deliver(farmer: dict, r: dict, alert: dict) -> int:
+    """Voice + email (SNS) + WhatsApp for one at-risk field. Returns 1 if anything went out."""
+    risk, advice, fid = r["risk"], r["advice"], farmer["farmer_id"]
+    went = 0
+    try:
+        alert["audio_key"] = voice(advice["text"], f"alerts/{fid}/{alert['ts']}.mp3")
+    except Exception as e:  # the text alert still goes out
+        print(f"polly failed {fid}: {e}")
+    if TOPIC_ARN:
+        try:
+            msg = share_text({**r, "audio_url": presign(alert["audio_key"]) if "audio_key" in alert else None},
+                             SITE_URL)
+            # farmer_id attribute: a farmer's own email subscription only receives their alerts
+            sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} frost alert - {fid}",
+                        Message=msg, MessageAttributes={
+                            "farmer_id": {"DataType": "String", "StringValue": fid}})
+            went = 1
+        except Exception as e:
+            print(f"sns failed {fid}: {e}")
+    alert["whatsapp"] = whatsapp_alert(farmer, r, alert)
+    return 1 if went or alert["whatsapp"] in ("voice", "template") else 0
+
+
+def template_params(farmer: dict, risk: dict) -> list[str]:
+    """Variables of the approved 'paala_frost_alert' template, in order {{1}}..{{5}}."""
+    c = risk["coldest"]
+    return [farmer["name"], LEVEL_HI[risk["level"]], farmer["village"], hour_hi(c["time"]), f"{c['canopy_c']:.0f}"]
+
+
+def whatsapp_alert(farmer: dict, r: dict, alert: dict) -> str:
+    """Inside the 24 h window: voice note + text. Outside: template with a 'सुनें' button."""
+    if not farmer.get("phone"):
+        return "no number"
+    if not wa.configured():
+        return "not configured"
+    fid = farmer["farmer_id"]
+    try:
+        if wa.in_window(farmer):
+            send_voice_alert(farmer["phone"], fid, r["advice"]["text"], alert["ts"])
+            return "voice"
+        wa.send_template(farmer["phone"], template_params(farmer, r["risk"]), f"listen:{fid}:{alert['ts']}")
+        return "template"
+    except Exception as e:
+        print(f"whatsapp failed {fid}: {e}")
+        return f"failed: {str(e)[:200]}"
+
+
+def send_voice_alert(phone: str, fid: str, text: str, ts) -> None:
+    key = voice_note(text, f"wa/{fid}/{ts}.ogg")
+    page = f"\n\n❓ सवाल पूछें: {SITE_URL}/farmer.html?id={fid}" if SITE_URL else ""
+    wa.send_text(phone, text + page + "\n\nकोई भी सवाल यहीं लिखकर या बोलकर भेजें।")
+    wa.send_voice(phone, presign(key))
 
 
 def night_label(night) -> str:
@@ -155,7 +206,10 @@ def transcribe_audio(body: dict) -> str:
     fmt = body.get("format", "webm")
     if fmt not in ("webm", "ogg", "wav", "mp3", "mp4", "m4a", "flac"):
         raise ValueError("unsupported audio format")
-    audio = base64.b64decode(body["audio_b64"])
+    return transcribe_bytes(base64.b64decode(body["audio_b64"]), fmt)
+
+
+def transcribe_bytes(audio: bytes, fmt: str) -> str:
     if len(audio) > 3 * 1024 * 1024:
         raise ValueError("audio too long")
     job = f"paala-{uuid.uuid4().hex}"
@@ -196,10 +250,105 @@ def ai_status() -> dict:
     return _status_cache["value"]
 
 
+# ---------- WhatsApp: webhook (farmer replies) and "send now" ----------
+GREETINGS = {"hi", "hello", "hey", "start", "join", "नमस्ते", "नमस्कार", "हेलो", "हाय", "राम राम", "सत श्री अकाल"}
+
+
+def _farmer_by_phone(wa_from: str) -> dict | None:
+    want = "+" + wa_from.lstrip("+")
+    return next((f for f in _from_ddb(FIELDS.scan()["Items"]) if f.get("phone") == want), None)
+
+
+def handle_whatsapp_message(m: dict) -> None:
+    farmer = _farmer_by_phone(m["from"])
+    if farmer is None:
+        wa.send_text(m["from"], "नमस्ते! यह नंबर अभी Paala में पंजीकृत नहीं है। अपने FPO या कृषि विज्ञान केंद्र "
+                                "से अपना खेत Paala में जुड़वाएं। मदद के लिए किसान कॉल सेंटर: 1800-180-1551 (मुफ़्त)।")
+        return
+    fid = farmer["farmer_id"]
+    if m.get("id") and m["id"] == farmer.get("wa_last_msg"):
+        return  # Meta retried a message we already answered
+    FIELDS.update_item(Key={"farmer_id": fid}, UpdateExpression="SET wa_last_in = :t, wa_last_msg = :m",
+                       ExpressionAttributeValues={":t": int(time.time()), ":m": m.get("id") or ""})
+    payload = m.get("payload") or ""
+    if payload.startswith("listen:"):
+        _, pid, ts = payload.split(":", 2)
+        item = ALERTS.get_item(Key={"farmer_id": pid, "ts": int(ts)}).get("Item")
+        if item:
+            send_voice_alert(farmer["phone"], pid, _from_ddb(item)["advice"]["text"], ts)
+            return
+    question = (m.get("text") or "").strip()
+    if m["type"] == "audio" and m.get("media_id"):
+        try:
+            data, mime = wa.download_media(m["media_id"])
+            question = transcribe_bytes(data, "ogg" if "ogg" in mime else "mp4")
+        except Exception as e:
+            print(f"voice question not transcribed: {e}")
+            wa.send_text(farmer["phone"], f"{farmer['name']} जी, अभी आवाज़ वाला सवाल समझ नहीं पा रहा। "
+                                          "कृपया अपना सवाल लिखकर भेजें, जैसे: 'कल रात पाला पड़ेगा?'")
+            return
+    r = scan_field(farmer, None)
+    if "error" in r:
+        wa.send_text(farmer["phone"], "माफ़ कीजिए, अभी मौसम की जानकारी नहीं मिल पाई। थोड़ी देर बाद फिर पूछें।")
+        return
+    if not question or question.lower().strip("!. ") in GREETINGS:
+        send_voice_alert(farmer["phone"], fid, r["advice"]["text"], int(time.time()))
+        return
+    try:
+        ahead = outlook(farmer, None)
+    except Exception:
+        ahead = None
+    reply = answer(question, farmer, r["risk"], ahead)["text"]
+    send_voice_alert(farmer["phone"], fid, reply, int(time.time()))
+
+
+def whatsapp_webhook(event, method: str, q: dict):
+    if method == "GET":  # Meta's one-time handshake when the webhook is saved
+        ok = q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") and \
+            q.get("hub.verify_token") == wa.secret("verify_token")
+        return {"statusCode": 200 if ok else 403, "headers": {"Content-Type": "text/plain"},
+                "body": q.get("hub.challenge", "") if ok else "forbidden"}
+    raw = event.get("body") or ""
+    raw = base64.b64decode(raw) if event.get("isBase64Encoded") else raw.encode("utf-8")
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    if not wa.verify_signature(raw, headers.get("x-hub-signature-256")):
+        return _resp(401, {"error": "bad signature"})
+    for m in wa.inbound(json.loads(raw or b"{}")):
+        try:
+            handle_whatsapp_message(m)
+        except Exception as e:  # always 200, or Meta keeps retrying
+            print(f"whatsapp message failed: {e}")
+    return _resp(200, {"ok": True})
+
+
+def whatsapp_send_now(body: dict):
+    """Dashboard demo button: run the check for one field and send its WhatsApp alert now."""
+    farmer = next((f for f in _from_ddb(FIELDS.scan()["Items"]) if f["farmer_id"] == body.get("farmer_id")), None)
+    if farmer is None:
+        return _resp(404, {"error": "unknown farmer"})
+    if not farmer.get("phone"):
+        return _resp(400, {"error": "add the farmer's WhatsApp number first"})
+    if not wa.configured():
+        return _resp(503, {"error": "WhatsApp is not set up yet (see docs/WHATSAPP_SETUP.md)"})
+    night = parse_night(body.get("night"))
+    r = scan_field(farmer, night)
+    if "error" in r:
+        return _resp(502, {"error": r["error"]})
+    alert = {"farmer_id": farmer["farmer_id"], "ts": int(time.time()), "night": night_label(night),
+             "level": r["risk"]["level"], "risk": r["risk"], "advice": r["advice"],
+             "village": farmer["village"], "crop": farmer["crop"]}
+    alert["whatsapp"] = whatsapp_alert(farmer, r, alert)
+    ALERTS.put_item(Item=_to_ddb(alert))
+    ok = alert["whatsapp"] in ("voice", "template")
+    return _resp(200 if ok else 502, {"whatsapp": alert["whatsapp"]})
+
+
 def api(event, context):
     path = event.get("rawPath", "")
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
     q = event.get("queryStringParameters") or {}
+    if path == "/whatsapp":  # raw body needed for the signature check
+        return whatsapp_webhook(event, method, q)
     body = None
     if method == "POST":
         raw = event.get("body") or "{}"
@@ -211,7 +360,9 @@ def api(event, context):
             return _resp(400, {"error": "invalid JSON"})
 
     if path == "/status":
-        return _resp(200, ai_status())
+        return _resp(200, {**ai_status(), "whatsapp": wa.configured()})
+    if path == "/whatsapp/send":
+        return whatsapp_send_now(body or {})
     if path == "/alerts":
         items = _from_ddb(ALERTS.scan()["Items"])
         return _resp(200, sorted(items, key=lambda a: a["ts"], reverse=True)[:100])

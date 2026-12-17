@@ -103,12 +103,12 @@ class StatusTests(unittest.TestCase):
         fake = mock.MagicMock()
         fake.list_transcription_jobs.side_effect = Exception("SubscriptionRequired")
         with mock.patch.object(handlers, "transcribe", fake):
-            self.assertEqual(self._get_status(), (200, {"transcribe": False}))
+            self.assertEqual(self._get_status(), (200, {"transcribe": False, "whatsapp": False}))
 
     def test_status_is_cached(self):
         fake = mock.MagicMock()
         with mock.patch.object(handlers, "transcribe", fake):
-            self.assertEqual(self._get_status()[1], {"transcribe": True})
+            self.assertEqual(self._get_status()[1], {"transcribe": True, "whatsapp": False})
             self._get_status()
         self.assertEqual(fake.list_transcription_jobs.call_count, 1)
 

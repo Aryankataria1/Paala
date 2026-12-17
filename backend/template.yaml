@@ -21,6 +21,15 @@ Parameters:
     Default: ""
     Description: Public dashboard URL (Amplify), used for the farmer's question link in alerts
 
+  WhatsAppPhoneNumberId:
+    Type: String
+    Default: ""
+    Description: Meta WhatsApp Cloud API phone number ID (empty = WhatsApp off). Token and secrets live in SSM /paala/whatsapp/*
+  WhatsAppTemplate:
+    Type: String
+    Default: paala_frost_alert
+    Description: Approved WhatsApp template used outside the 24-hour window
+
 Conditions:
   HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
@@ -40,6 +49,10 @@ Globals:
         PAALA_BEDROCK_MODEL: !Ref BedrockModelId
         PAALA_BEDROCK_REGION: !Ref BedrockRegion
         PAALA_SITE_URL: !Ref SiteUrl
+        WA_PHONE_NUMBER_ID: !Ref WhatsAppPhoneNumberId
+        WA_TEMPLATE: !Ref WhatsAppTemplate
+        WA_TEMPLATE_LANG: hi
+        WA_PARAM_PREFIX: /paala/whatsapp
 
 Resources:
   PaalaHttpApi:
@@ -96,6 +109,13 @@ Resources:
             - Effect: Allow
               Action: [polly:SynthesizeSpeech, bedrock:InvokeModel]
               Resource: "*"
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/whatsapp/*"
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: "*"
+              Condition: {StringEquals: {"kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com"}}
       Events:
         Evening:
           Type: Schedule
@@ -110,7 +130,7 @@ Resources:
       Timeout: 29
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref FieldsTable}
-        - DynamoDBReadPolicy: {TableName: !Ref AlertsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
         - S3CrudPolicy: {BucketName: !Ref AudioBucket}
         - Statement:
             - Effect: Allow
@@ -124,6 +144,13 @@ Resources:
             - Effect: Allow
               Action: sns:Subscribe
               Resource: !Ref AlertTopic
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/whatsapp/*"
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: "*"
+              Condition: {StringEquals: {"kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com"}}
       Events:
         Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref PaalaHttpApi}}
         AddField: {Type: HttpApi, Properties: {Path: /fields, Method: POST, ApiId: !Ref PaalaHttpApi}}
@@ -137,8 +164,13 @@ Resources:
         Contact: {Type: HttpApi, Properties: {Path: /contact, Method: POST, ApiId: !Ref PaalaHttpApi}}
         Farmer: {Type: HttpApi, Properties: {Path: /farmer, Method: GET, ApiId: !Ref PaalaHttpApi}}
         Share: {Type: HttpApi, Properties: {Path: /share, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        WhatsAppVerify: {Type: HttpApi, Properties: {Path: /whatsapp, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        WhatsAppWebhook: {Type: HttpApi, Properties: {Path: /whatsapp, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        WhatsAppSend: {Type: HttpApi, Properties: {Path: /whatsapp/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
 
 Outputs:
+  WhatsAppWebhookUrl:
+    Value: !Sub "https://${PaalaHttpApi}.execute-api.${AWS::Region}.amazonaws.com/whatsapp"
   ApiUrl:
     Value: !Sub "https://${PaalaHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
   FieldsTableName:
