@@ -39,7 +39,7 @@ def template_advice(farmer: dict, risk: dict) -> str:
     lines = [
         f"{farmer['name']} जी, {LEVEL_HI[risk['level']]}! आज रात {farmer['village']} में "
         f"{hour_hi(c['time'])} के आसपास फसल के पास तापमान लगभग {c['canopy_c']:.0f}°C तक गिर सकता है।",
-        f"आपकी {risk['crop_hi']} ({risk['stage_hi']}) इस समय पाले से नुकसान झेल सकती है।",
+        f"आपकी {risk['crop_hi']} की फसल ({risk['stage_hi']}) इस समय पाले से नुकसान झेल सकती है।",
     ]
     lines += [ACTIONS_HI[a] for a in ACTIONS_BY_LEVEL[risk["level"]]]
     return " ".join(lines)

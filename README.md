@@ -75,7 +75,13 @@ values. They should be checked against KVK / ICAR advisories before real use.
 cd backend
 python -m unittest discover -s tests -v   # unit tests
 python scripts/run_local.py               # tonight's live scan for the seed farmers
+python scripts/run_local.py --night demo  # replay last winter's frost night (11-12 Jan 2026)
+python scripts/serve_local.py             # dashboard at http://localhost:8787
 ```
+
+The dashboard's **Replay** tab runs the same pipeline on the real weather of
+11–12 January 2026 (Open-Meteo historical archive), last winter's coldest night
+across the demo farms. That is how the demo shows real alerts on a mild night.
 
 Without `PAALA_USE_BEDROCK=1`, advice comes from built-in Hindi templates.
 
@@ -102,7 +108,7 @@ backend/
   data/            seed farmers (demo data)
   scripts/         local runner, DynamoDB seeder
   tests/           unit tests
-frontend/          dashboard (coming next)
+frontend/          dashboard: map, overnight chart, Hindi message + voice (static, Amplify-hostable)
 ```
 
 ## Roadmap

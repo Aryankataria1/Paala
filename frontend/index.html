@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paala · पाला – frost warnings for farmers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="panel">
+    <header class="brand">
+      <div class="logo" aria-hidden="true">❄</div>
+      <div>
+        <h1>Paala <span class="hi">पाला</span></h1>
+        <p class="tag">Frost warnings for North Indian farmers, sent by 5 PM</p>
+      </div>
+    </header>
+
+    <div class="night-toggle" role="tablist" aria-label="Which night">
+      <button role="tab" data-night="tonight" aria-selected="true">Tonight</button>
+      <button role="tab" data-night="demo" aria-selected="false">Replay: 11 Jan 2026 frost</button>
+    </div>
+    <p class="night-label" id="nightLabel"></p>
+
+    <section class="summary" id="summary" aria-live="polite"></section>
+
+    <section class="list" id="list">
+      <div class="loading">Scanning fields…</div>
+    </section>
+
+    <footer class="aws">
+      Runs on AWS: EventBridge · Lambda · Bedrock · Polly · SNS · DynamoDB · S3 · API Gateway · Amplify
+    </footer>
+  </aside>
+
+  <main class="stage">
+    <div id="map" aria-label="Map of registered fields"></div>
+    <section class="detail" id="detail" hidden></section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

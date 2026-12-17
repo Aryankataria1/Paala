@@ -1,0 +1,50 @@
+"""Local dev server: dashboard at http://localhost:8787, API under /api/*.
+
+    python backend/scripts/serve_local.py
+
+Uses the same routes as the Lambda API, with farmers from data/seed_farmers.json.
+"""
+
+import json
+import pathlib
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl, urlparse
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+FRONTEND = ROOT.parent / "frontend"
+sys.path.insert(0, str(ROOT / "src"))
+
+from paala.api import route  # noqa: E402
+
+SEED = ROOT / "data" / "seed_farmers.json"
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
+
+
+def load_fields():
+    return json.loads(SEED.read_text(encoding="utf-8"))
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(FRONTEND), **kw)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if not url.path.startswith("/api/"):
+            return super().do_GET()
+        if url.path == "/api/alerts":  # alert history lives in DynamoDB when deployed
+            status, body = 200, []
+        else:
+            status, body = route(url.path[4:], dict(parse_qsl(url.query)), load_fields)
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == "__main__":
+    print(f"Paala dashboard: http://localhost:{PORT}")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

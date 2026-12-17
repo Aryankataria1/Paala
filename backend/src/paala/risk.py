@@ -47,9 +47,10 @@ def assess(hours: list[dict], crop: str, stage: str) -> dict:
     if not hours:
         raise ValueError("No overnight forecast hours")
     s = get_stage(crop, stage)
-    coldest = None
+    coldest, timeline = None, []
     for h in hours:
         est, why = canopy_estimate(h)
+        timeline.append({"time": h["time"], "air_c": h["temperature_2m"], "canopy_c": est})
         if coldest is None or est < coldest["canopy_c"]:
             coldest = {"time": h["time"], "canopy_c": est, "air_c": h["temperature_2m"],
                        "cloud_cover": h["cloud_cover"], "wind_kmh": h["wind_speed_10m"],
@@ -62,5 +63,5 @@ def assess(hours: list[dict], crop: str, stage: str) -> dict:
         "level": level, "score": score, "margin_c": margin,
         "critical_c": s["critical_c"], "crop": crop, "stage": stage,
         "crop_hi": s["crop_hi"], "stage_hi": s["label_hi"], "crop_en": s["crop_en"],
-        "coldest": coldest,
+        "coldest": coldest, "timeline": timeline,
     }

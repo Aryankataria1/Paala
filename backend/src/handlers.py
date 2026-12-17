@@ -3,7 +3,7 @@
 nightly_scan  - EventBridge, 5 PM IST daily: scan every field, voice the advice
                 with Polly, store it in S3, publish via SNS, log to DynamoDB.
 api           - API Gateway (HTTP API) for the dashboard:
-                GET /fields, GET /alerts, GET /risk?lat=&lon=&crop=&stage=
+                GET /alerts plus the shared routes in paala/api.py
 """
 
 import json
@@ -13,9 +13,7 @@ from decimal import Decimal
 
 import boto3
 
-from paala.advice import make_advice
-from paala.forecast import get_overnight
-from paala.risk import assess
+from paala.api import route
 from paala.scan import scan_all
 
 ddb = boto3.resource("dynamodb")
@@ -78,18 +76,8 @@ def _resp(status, body):
 def api(event, context):
     path = event.get("rawPath", "")
     q = event.get("queryStringParameters") or {}
-    try:
-        if path == "/fields":
-            return _resp(200, _from_ddb(FIELDS.scan()["Items"]))
-        if path == "/alerts":
-            items = _from_ddb(ALERTS.scan()["Items"])
-            return _resp(200, sorted(items, key=lambda a: a["ts"], reverse=True)[:100])
-        if path == "/risk":
-            farmer = {"name": q.get("name", "किसान"), "village": q.get("village", "आपके गांव"),
-                      "lat": float(q["lat"]), "lon": float(q["lon"]),
-                      "crop": q["crop"], "stage": q["stage"]}
-            risk = assess(get_overnight(farmer["lat"], farmer["lon"]), farmer["crop"], farmer["stage"])
-            return _resp(200, {"risk": risk, "advice": make_advice(farmer, risk)})
-        return _resp(404, {"error": "not found"})
-    except (KeyError, ValueError) as e:
-        return _resp(400, {"error": f"bad request: {e}"})
+    if path == "/alerts":
+        items = _from_ddb(ALERTS.scan()["Items"])
+        return _resp(200, sorted(items, key=lambda a: a["ts"], reverse=True)[:100])
+    status, body = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]))
+    return _resp(status, body)

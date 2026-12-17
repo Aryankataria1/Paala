@@ -30,6 +30,13 @@ Globals:
         PAALA_BEDROCK_MODEL: !Ref BedrockModelId
 
 Resources:
+  ServerlessHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowMethods: [GET]
+
   FieldsTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -87,7 +94,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       Handler: handlers.api
-      Timeout: 30
+      Timeout: 29
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref FieldsTable}
         - DynamoDBReadPolicy: {TableName: !Ref AlertsTable}
@@ -96,9 +103,11 @@ Resources:
               Action: [bedrock:InvokeModel]
               Resource: "*"
       Events:
-        Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET}}
-        Alerts: {Type: HttpApi, Properties: {Path: /alerts, Method: GET}}
-        Risk: {Type: HttpApi, Properties: {Path: /risk, Method: GET}}
+        Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref ServerlessHttpApi}}
+        Alerts: {Type: HttpApi, Properties: {Path: /alerts, Method: GET, ApiId: !Ref ServerlessHttpApi}}
+        Risk: {Type: HttpApi, Properties: {Path: /risk, Method: GET, ApiId: !Ref ServerlessHttpApi}}
+        Scan: {Type: HttpApi, Properties: {Path: /scan, Method: GET, ApiId: !Ref ServerlessHttpApi}}
+        Crops: {Type: HttpApi, Properties: {Path: /crops, Method: GET, ApiId: !Ref ServerlessHttpApi}}
 
 Outputs:
   ApiUrl:

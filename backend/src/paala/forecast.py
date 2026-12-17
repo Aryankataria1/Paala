@@ -1,37 +1,50 @@
-"""Overnight forecast from Open-Meteo (free, no API key). Stdlib only."""
+"""Overnight weather from Open-Meteo (free, no API key). Stdlib only.
+
+Tonight / upcoming nights -> forecast API.
+Past nights (older than ~5 days) -> historical archive API, so a real frost
+night can be replayed through the same pipeline for demos and backtesting.
+"""
 
 import json
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
-HOURLY = ["temperature_2m", "dew_point_2m", "relative_humidity_2m",
-          "cloud_cover", "wind_speed_10m", "soil_temperature_0cm"]
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+BASE = ["temperature_2m", "dew_point_2m", "relative_humidity_2m",
+        "cloud_cover", "wind_speed_10m"]
+FIELDS = BASE + ["soil_temperature_0cm"]
+
+# Last winter's coldest night across the demo farms (archive data).
+DEMO_NIGHT = date(2026, 1, 11)
 
 
-def fetch_hourly(lat: float, lon: float, days: int = 2) -> dict:
-    q = urllib.parse.urlencode({
-        "latitude": lat, "longitude": lon,
-        "hourly": ",".join(HOURLY),
-        "timezone": "Asia/Kolkata", "forecast_days": days,
-    })
-    with urllib.request.urlopen(f"{OPEN_METEO}?{q}", timeout=15) as r:
+def _get(url: str, params: dict) -> dict:
+    with urllib.request.urlopen(f"{url}?{urllib.parse.urlencode(params)}", timeout=20) as r:
         return json.loads(r.read())["hourly"]
 
 
-def overnight_window(hourly: dict, night_of: datetime | None = None) -> list[dict]:
+def fetch_hourly(lat: float, lon: float, night_of: date) -> dict:
+    params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
+              "start_date": night_of.isoformat(),
+              "end_date": (night_of + timedelta(days=1)).isoformat()}
+    if night_of < date.today() - timedelta(days=5):
+        return _get(ARCHIVE_URL, {**params, "hourly": ",".join(BASE)})
+    return _get(FORECAST_URL, {**params, "hourly": ",".join(FIELDS)})
+
+
+def overnight_window(hourly: dict, night_of: date) -> list[dict]:
     """Hours from 18:00 on `night_of` to 09:00 the next morning (IST)."""
-    night_of = night_of or datetime.now()
-    start = night_of.replace(hour=18, minute=0, second=0, microsecond=0)
+    start = datetime.combine(night_of, datetime.min.time()).replace(hour=18)
     end = start + timedelta(hours=15)
     rows = []
     for i, t in enumerate(hourly["time"]):
-        ts = datetime.fromisoformat(t)
-        if start <= ts <= end:
-            rows.append({"time": t, **{k: hourly[k][i] for k in HOURLY}})
-    return rows
+        if start <= datetime.fromisoformat(t) <= end:
+            rows.append({"time": t, **{k: (hourly[k][i] if k in hourly else None) for k in FIELDS}})
+    return [r for r in rows if r["temperature_2m"] is not None]
 
 
-def get_overnight(lat: float, lon: float, night_of: datetime | None = None) -> list[dict]:
-    return overnight_window(fetch_hourly(lat, lon), night_of)
+def get_overnight(lat: float, lon: float, night_of: date | None = None) -> list[dict]:
+    night_of = night_of or date.today()
+    return overnight_window(fetch_hourly(lat, lon, night_of), night_of)
