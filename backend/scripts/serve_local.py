@@ -26,12 +26,15 @@ LOCAL = ROOT / "data" / "local_fields.json"  # fields registered while running l
 
 def load_fields():
     extra = json.loads(LOCAL.read_text(encoding="utf-8")) if LOCAL.exists() else []
-    return json.loads(SEED.read_text(encoding="utf-8")) + extra
+    overridden = {f["farmer_id"] for f in extra}
+    return [f for f in json.loads(SEED.read_text(encoding="utf-8")) if f["farmer_id"] not in overridden] + extra
 
 
 def save_field(field):
+    """Insert or replace (seed farmers edited locally are stored as overrides)."""
     extra = json.loads(LOCAL.read_text(encoding="utf-8")) if LOCAL.exists() else []
-    LOCAL.write_text(json.dumps(extra + [field], ensure_ascii=False, indent=1), encoding="utf-8")
+    extra = [f for f in extra if f["farmer_id"] != field["farmer_id"]] + [field]
+    LOCAL.write_text(json.dumps(extra, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -44,7 +47,8 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         if url.path == "/api/alerts":  # alert history lives in DynamoDB when deployed
             return self._json(200, [])
-        self._json(*route(url.path[4:], dict(parse_qsl(url.query)), load_fields))
+        self._json(*route(url.path[4:], dict(parse_qsl(url.query)), load_fields,
+                          site_url=f"http://localhost:{PORT}"))
 
     def do_POST(self):
         url = urlparse(self.path)

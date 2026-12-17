@@ -16,6 +16,11 @@ Parameters:
     Default: us-east-1
     Description: Region where the Bedrock model is called on demand
 
+  SiteUrl:
+    Type: String
+    Default: ""
+    Description: Public dashboard URL (Amplify), used for the farmer's question link in alerts
+
 Conditions:
   HasEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
@@ -34,6 +39,7 @@ Globals:
         PAALA_USE_BEDROCK: "1"
         PAALA_BEDROCK_MODEL: !Ref BedrockModelId
         PAALA_BEDROCK_REGION: !Ref BedrockRegion
+        PAALA_SITE_URL: !Ref SiteUrl
 
 Resources:
   PaalaHttpApi:
@@ -115,6 +121,9 @@ Resources:
                 - transcribe:GetTranscriptionJob
                 - transcribe:ListTranscriptionJobs
               Resource: "*"
+            - Effect: Allow
+              Action: sns:Subscribe
+              Resource: !Ref AlertTopic
       Events:
         Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref PaalaHttpApi}}
         AddField: {Type: HttpApi, Properties: {Path: /fields, Method: POST, ApiId: !Ref PaalaHttpApi}}
@@ -125,6 +134,9 @@ Resources:
         Ask: {Type: HttpApi, Properties: {Path: /ask, Method: POST, ApiId: !Ref PaalaHttpApi}}
         Transcribe: {Type: HttpApi, Properties: {Path: /transcribe, Method: POST, ApiId: !Ref PaalaHttpApi}}
         Status: {Type: HttpApi, Properties: {Path: /status, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Contact: {Type: HttpApi, Properties: {Path: /contact, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        Farmer: {Type: HttpApi, Properties: {Path: /farmer, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Share: {Type: HttpApi, Properties: {Path: /share, Method: GET, ApiId: !Ref PaalaHttpApi}}
 
 Outputs:
   ApiUrl:

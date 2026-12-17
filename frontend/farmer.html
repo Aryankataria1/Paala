@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>पाला · मेरे खेत का हाल</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=Tiro+Devanagari+Hindi&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="farmer.css">
+</head>
+<body class="farmer">
+  <main class="f-page">
+    <header class="f-mast">
+      <span class="f-brand"><span class="hi-display">पाला</span> Paala</span>
+      <span class="f-date" id="fDate"></span>
+    </header>
+
+    <section id="fBody" aria-live="polite">
+      <p class="f-loading">आपके खेत का मौसम देखा जा रहा है…</p>
+    </section>
+
+    <footer class="f-foot">
+      <a class="f-call" href="tel:18001801551">
+        <span>किसान कॉल सेंटर से बात करें</span>
+        <b class="mono">1800-180-1551</b><small>मुफ़्त · सुबह 6 से रात 10 बजे</small>
+      </a>
+      <p class="f-credit">Paala · AWS पर चलता है · मौसम: Open-Meteo</p>
+    </footer>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="farmer.js"></script>
+</body>
+</html>

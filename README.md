@@ -60,26 +60,52 @@ wheat at tillering is about −6 °C.
 Critical temperatures in `backend/src/paala/crops.py` are prototype guideline
 values. They should be checked against KVK / ICAR advisories before real use.
 
-### Register a field
+### Register a field once: the stage takes care of itself
 
-An FPO or KVK officer clicks **Register a farmer's field**, enters the farmer's name and
-village, picks the crop and growth stage, and places the field on the map. The field is
-stored in DynamoDB and checked from the next evening's scan.
+An FPO or KVK officer clicks **Register a field** and enters:
+- the farmer's name, **WhatsApp number** and (optionally) **email**
+- the **village**: choose the state, start typing, and pick it from the dropdown
+  (GeoNames villages via Open-Meteo's place search, with district shown). *Pick on map*
+  and *Use my location* are there for fields outside a named village.
+- the crop and its **sowing date**
 
-### Ask Paala
+Paala never asks for the growth stage. Each crop has a growth calendar
+(`CALENDAR` in `backend/src/paala/crops.py`), so every night the stage is worked out from
+the days since sowing. Chickpea sown on 25 Oct is *vegetative* on 18 Dec and turns
+*flowering* six days later, and from that night its frost limit rises from −2 °C to
++2 °C automatically. The dashboard shows this as a season ruler with today's position.
 
-A farmer can ask a follow-up by voice, such as *"क्या आज रात सिंचाई करूं?"*
-("Should I irrigate tonight?"). The answer is about **their own field tonight**:
-Bedrock gets that field's risk facts and the allowed actions, and must answer in
-simple Hindi without suggesting chemicals. Off-topic questions are redirected to
-the local Krishi Vigyan Kendra. Locally, a rule-based Hindi responder answers the
-common questions, and the browser's speech recognition stands in for Transcribe.
+### Where alerts go
+
+- **Email:** each farmer's email gets its own SNS subscription with a filter policy on
+  `farmer_id`, so they receive only their own alerts (after confirming once).
+- **WhatsApp:** *Send on WhatsApp* opens WhatsApp with the farmer's number and the Hindi
+  alert, voice-note link and a link to their page, ready to send. (Sending automatically
+  needs a WhatsApp Business account; see the roadmap.)
+- Contacts can be added or changed later from the field's panel. The public API only
+  returns them masked (`+91 ••••• •3210`).
+
+### Follow-up questions: the farmer's own page
+
+Every alert links to `farmer.html?id=…`, a Hindi-first page made for a phone:
+tonight's risk in large type, what to do and a **सुनें** (Listen) button, the
+**next five nights**, and **Ask Paala**. The farmer can tap a question or press the mic
+and speak, for example *"कल रात पाला पड़ेगा?"* ("Will there be frost tomorrow night?"),
+*"फसल की अवस्था क्या है?"* ("What stage is my crop at?") or
+*"क्या आज रात सिंचाई करूं?"* ("Should I water tonight?"). Answers are about **their
+own field**: tonight, the coming nights and the crop's stage, spoken back in Hindi.
+Anything else is directed to the free Kisan Call Centre (1800-180-1551), which the page
+can also call with one tap. The same chat sits in the officer's dashboard.
+
+Bedrock answers when the account has it enabled. Otherwise a rule-based Hindi
+responder answers from the same facts, and the browser's speech recognition stands in
+for Transcribe.
 
 ### Screenshots
 
-| Ask Paala: a voice question answered in Hindi | Tonight: live forecast, all fields safe |
+| Farmer's page (phone) | Tonight: live forecast |
 |---|---|
-| ![Ask Paala](docs/screenshots/ask-paala.png) | ![Tonight view](docs/screenshots/dashboard-tonight.png) |
+| ![Farmer's page](docs/screenshots/farmer-page.png) | ![Tonight view](docs/screenshots/dashboard-tonight.png) |
 
 ## Run locally (no AWS account needed)
 
@@ -110,7 +136,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -AlertEmail you@example.co
 
 The script:
 1. deploys the SAM stack to `ap-south-1` (Mumbai)
-2. loads the demo farmers into DynamoDB
+2. loads the demo farmers into DynamoDB (updates only the demo fields, so contacts you add are kept)
 3. publishes the dashboard to AWS Amplify Hosting, pointed at the live API
 4. runs the frost scan for the 11–12 Jan 2026 replay night (Bedrock, Polly and SNS)
 5. smoke-tests the live API and prints the dashboard link
@@ -137,14 +163,17 @@ backend/
   data/            seed farmers (demo data)
   scripts/         local runner, DynamoDB seeder
   tests/           unit tests
-frontend/          dashboard: map, overnight chart, Hindi message + voice, Ask Paala, field registration
+frontend/          index.html: officer dashboard (map, risk list, season ruler, contacts, registration)
+                   farmer.html: the farmer's Hindi page (risk, voice, 5-night outlook, Ask Paala)
 deploy.ps1         one-command deploy to AWS (SAM + data + Amplify + smoke test)
 send-demo-alerts.ps1  re-run the nightly scan on AWS to send fresh alert emails
 ```
 
 ## Roadmap
 
-- WhatsApp or IVR call delivery
+- Automatic WhatsApp delivery (AWS End User Messaging Social + a WhatsApp Business number)
+  and IVR calls for basic phones
+- Officer sign-in (Amazon Cognito) so contacts are visible only to the farmer's FPO/KVK
 - Punjabi and Rajasthani voices
 - Calibrate the canopy model against field sensor data
 

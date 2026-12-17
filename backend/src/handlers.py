@@ -3,7 +3,7 @@
 nightly_scan  - EventBridge, 5 PM IST daily: scan every field, voice the advice
                 with Polly, store it in S3, publish via SNS, log to DynamoDB.
 api           - API Gateway (HTTP API) for the dashboard:
-                GET /alerts, POST /transcribe (Amazon Transcribe, hi-IN),
+                GET /alerts, GET /status, POST /transcribe (Amazon Transcribe, hi-IN),
                 POST /ask (answer voiced with Polly), plus the routes in paala/api.py
 """
 
@@ -13,13 +13,13 @@ import uuid
 import json
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import boto3
 from botocore.config import Config
 
-from paala.api import route
+from paala.api import route, share_text
 from paala.scan import parse_night, scan_all
 
 ddb = boto3.resource("dynamodb")
@@ -27,6 +27,7 @@ FIELDS = ddb.Table(os.environ.get("FIELDS_TABLE", "paala-fields"))
 ALERTS = ddb.Table(os.environ.get("ALERTS_TABLE", "paala-alerts"))
 AUDIO_BUCKET = os.environ.get("AUDIO_BUCKET", "")
 TOPIC_ARN = os.environ.get("ALERT_TOPIC_ARN", "")
+SITE_URL = os.environ.get("PAALA_SITE_URL", "").rstrip("/")
 IST = timezone(timedelta(hours=5, minutes=30))
 
 polly = boto3.client("polly")
@@ -85,9 +86,12 @@ def nightly_scan(event, context):
                 print(f"polly failed {farmer['farmer_id']}: {e}")
             if TOPIC_ARN:
                 try:
-                    listen = f"\n\nसुनें: {presign(alert['audio_key'])}" if "audio_key" in alert else ""
+                    msg = share_text({**r, "audio_url": presign(alert["audio_key"]) if "audio_key" in alert else None},
+                                     SITE_URL)
+                    # farmer_id attribute: a farmer's own email subscription only receives their alerts
                     sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} frost alert - {farmer['farmer_id']}",
-                                Message=f"{advice['text']}{listen}")
+                                Message=msg, MessageAttributes={
+                                    "farmer_id": {"DataType": "String", "StringValue": farmer["farmer_id"]}})
                     sent += 1
                 except Exception as e:
                     print(f"sns failed {farmer['farmer_id']}: {e}")
@@ -104,19 +108,41 @@ def night_label(night) -> str:
 def attach_sent_alerts(body: dict) -> dict:
     """Show the exact message (and Polly voice) that was sent for that night, when one exists."""
     key = body.get("night")
-    key = night_label(None) if key == "tonight" else key
+    attach_to(body.get("results", []), None if key in (None, "tonight") else date.fromisoformat(key))
+    return body
+
+
+def attach_to(results: list, night) -> None:
+    key = night_label(night)
     latest = {}
     for a in _from_ddb(ALERTS.scan()["Items"]):
         if a.get("night") == key and a["ts"] > latest.get(a["farmer_id"], {}).get("ts", 0):
             latest[a["farmer_id"]] = a
-    for r in body.get("results", []):
+    for r in results:
         a = latest.get(r.get("farmer_id"))
         if a and "advice" in r:
             r["advice"] = a["advice"]
             r["sent_at"] = a["ts"]
             if a.get("audio_key"):
                 r["audio_url"] = presign(a["audio_key"])
-    return body
+
+
+def subscribe_email(field: dict) -> None:
+    """Farmer's own email: an SNS subscription filtered to their farmer_id (they confirm it once)."""
+    if not TOPIC_ARN:
+        return
+    try:
+        sns.subscribe(TopicArn=TOPIC_ARN, Protocol="email", Endpoint=field["email"],
+                      Attributes={"FilterPolicy": json.dumps({"farmer_id": [field["farmer_id"]]})})
+    except Exception as e:
+        print(f"subscribe failed {field['farmer_id']}: {e}")
+
+
+def _safe_attach(results, night):
+    try:
+        attach_to(results, night)
+    except Exception as e:  # dashboard still works with freshly generated advice
+        print(f"attach alerts failed: {e}")
 
 
 def _resp(status, body):
@@ -198,12 +224,8 @@ def api(event, context):
             return _resp(502, {"error": str(e)})
 
     status, out = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]), body,
-                        save_field=lambda f: FIELDS.put_item(Item=_to_ddb(f)))
-    if path == "/scan" and status == 200:
-        try:
-            attach_sent_alerts(out)
-        except Exception as e:  # dashboard still works with freshly generated advice
-            print(f"attach alerts failed: {e}")
+                        save_field=lambda f: FIELDS.put_item(Item=_to_ddb(f)),
+                        on_email=subscribe_email, decorate=_safe_attach, site_url=SITE_URL)
     if path == "/ask" and status == 200:
         try:
             out["answer"]["audio_url"] = presign(voice(out["answer"]["text"], f"answers/{uuid.uuid4().hex}.mp3"))

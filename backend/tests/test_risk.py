@@ -1,3 +1,4 @@
+from datetime import date
 import pathlib
 import sys
 import unittest
@@ -49,3 +50,16 @@ class RiskTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GrowthCalendarTests(unittest.TestCase):
+    def test_stage_moves_with_days_after_sowing(self):
+        from paala.crops import stage_on
+        sown = date(2026, 10, 25)
+        self.assertEqual(stage_on("chickpea", sown, date(2026, 12, 18))["stage"], "vegetative")
+        self.assertEqual(stage_on("chickpea", sown, date(2026, 12, 24))["stage"], "flowering")
+
+    def test_replay_night_from_last_season_is_aligned(self):
+        from paala.crops import stage_on
+        g = stage_on("mustard", date(2026, 10, 20), date(2026, 1, 11))
+        self.assertEqual((g["stage"], g["days_after_sowing"]), ("flowering", 83))

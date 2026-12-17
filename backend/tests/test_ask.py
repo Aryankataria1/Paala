@@ -42,3 +42,31 @@ class AskTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FollowUpTests(unittest.TestCase):
+    def setUp(self):
+        from paala.risk import assess
+        hours = [{"time": f"2026-01-11T{h:02d}:00", "temperature_2m": 1.0, "dew_point_2m": -6.0,
+                  "relative_humidity_2m": 60, "cloud_cover": 0, "wind_speed_10m": 2,
+                  "soil_temperature_0cm": None} for h in range(18, 24)]
+        self.risk = assess(hours, "chickpea", "flowering")
+        self.risk["growth"] = {"auto": True, "days_after_sowing": 54, "stage": "vegetative",
+                               "next_stage_hi": "फूल आना", "next_stage_in_days": 6}
+        self.outlook = [{"night": f"2026-12-{d}", "level": lvl, "coldest_c": t, "stage": "vegetative"}
+                        for d, lvl, t in ((18, "SAFE", 6), (19, "SEVERE", -1), (20, "WATCH", 3), (21, "SAFE", 7))]
+
+    def test_tomorrow_uses_outlook(self):
+        text = answer("कल रात पाला पड़ेगा?", FARMER, self.risk, self.outlook)["text"]
+        self.assertIn("शनिवार (19) रात", text)
+        self.assertIn("1 रातों", text)
+
+    def test_stage_question_uses_sowing_date(self):
+        text = answer("फसल की अवस्था क्या है?", FARMER, self.risk, self.outlook)["text"]
+        self.assertIn("54 दिन", text)
+        self.assertIn("6 दिन बाद", text)
+
+    def test_tillers_word_is_not_tomorrow(self):
+        # "कल्ले" (tillers) contains "कल" (tomorrow) but must not trigger the outlook
+        text = answer("कल्ले कम क्यों हैं?", FARMER, self.risk, self.outlook)["text"]
+        self.assertNotIn("शनिवार", text)

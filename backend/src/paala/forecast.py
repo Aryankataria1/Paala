@@ -88,3 +88,22 @@ def get_overnight_many(coords: list[tuple[float, float]], night_of: date | None 
 
 def get_overnight(lat: float, lon: float, night_of: date | None = None) -> list[dict]:
     return get_overnight_many([(lat, lon)], night_of)[0]
+
+
+def get_nights(lat: float, lon: float, first: date | None = None, n: int = 5) -> list[tuple[date, list[dict]]]:
+    """Overnight windows for `n` consecutive nights, from ONE request (forecast or archive)."""
+    first = first or date.today()
+    last = first + timedelta(days=n)
+    key = (round(lat, 4), round(lon, 4), first, n)
+    ttl = float("inf") if _is_past(last) else FORECAST_TTL_S
+    now = time.time()
+    if key not in _cache or now - _cache[key][0] > ttl:
+        params = {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
+                  "start_date": first.isoformat(), "end_date": last.isoformat()}
+        if _is_past(last):
+            data = _get_json(ARCHIVE_URL, {**params, "hourly": ",".join(BASE)})
+        else:
+            data = _get_json(FORECAST_URL, {**params, "hourly": ",".join(FIELDS)})
+        _cache[key] = (now, data["hourly"])
+    hourly = _cache[key][1]
+    return [(first + timedelta(days=i), overnight_window(hourly, first + timedelta(days=i))) for i in range(n)]

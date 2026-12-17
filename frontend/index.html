@@ -3,73 +3,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Paala · पाला – frost warnings for farmers</title>
+  <title>Paala · पाला – evening frost bulletin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=Tiro+Devanagari+Hindi&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <aside class="panel">
-    <header class="brand">
-      <div class="logo" aria-hidden="true">❄</div>
-      <div>
-        <h1>Paala <span class="hi">पाला</span></h1>
-        <p class="tag">Frost warnings for North Indian farmers, sent by 5 PM</p>
+    <header class="masthead">
+      <div class="mast-top">
+        <span class="mast-kicker">Evening frost bulletin</span>
+        <span class="mast-date" id="mastDate"></span>
       </div>
+      <h1><span class="hi-display">पाला</span> Paala</h1>
+      <p class="mast-sub">Checks every registered field at 5 PM and warns the farmer, in Hindi, before the frost.</p>
     </header>
 
-    <div class="night-toggle" role="tablist" aria-label="Which night">
-      <button role="tab" data-night="tonight" aria-selected="true">Tonight</button>
-      <button role="tab" data-night="demo" aria-selected="false">Replay: 11 Jan 2026 frost</button>
+    <nav class="nights" role="tablist" aria-label="Which night">
+      <button role="tab" data-night="tonight" aria-selected="true">Tonight<small id="tonightDate"></small></button>
+      <button role="tab" data-night="demo" aria-selected="false">Replay<small>11 Jan 2026 frost</small></button>
+    </nav>
+    <p class="night-note" id="nightLabel"></p>
+
+    <section class="tally" id="summary" aria-live="polite"></section>
+
+    <div class="list-head">
+      <span>Fields, most at risk first</span>
+      <button class="link-btn" id="addBtn">+ Register a field</button>
     </div>
-    <p class="night-label" id="nightLabel"></p>
-
-    <section class="summary" id="summary" aria-live="polite"></section>
-
-    <button class="add-btn" id="addBtn">＋ Register a farmer's field</button>
-
     <section class="list" id="list">
-      <div class="loading">Scanning fields…</div>
+      <div class="loading">Reading tonight's forecast…</div>
     </section>
 
-    <footer class="aws">
-      Runs on AWS: EventBridge · Lambda · Bedrock · Polly · SNS · DynamoDB · S3 · API Gateway · Amplify
+    <footer class="colophon">
+      Serverless on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Amplify.
+      Weather: Open-Meteo.
     </footer>
   </aside>
 
   <main class="stage">
     <div id="map" aria-label="Map of registered fields"></div>
+    <div class="map-switch" role="group" aria-label="Map style">
+      <button data-layer="topo" aria-pressed="true">Map</button>
+      <button data-layer="sat" aria-pressed="false">Satellite</button>
+    </div>
     <section class="detail" id="detail" hidden></section>
   </main>
 
   <dialog id="addDialog" aria-labelledby="addTitle">
-    <form method="dialog" id="addForm">
-      <h2 id="addTitle">Register a field</h2>
-      <p class="hint">Paala will check this field every evening and warn the farmer in Hindi.</p>
-      <label>Farmer's name <input name="name" lang="hi" required maxlength="40" placeholder="e.g. गुरप्रीत"></label>
-      <label>Village / town <input name="village" lang="hi" required maxlength="40" placeholder="e.g. लुधियाना"></label>
-      <div class="row">
-        <label>Crop <select name="crop" required></select></label>
-        <label>Growth stage <select name="stage" required></select></label>
-      </div>
-      <label>Field location
-        <span class="loc" id="locText">Not set yet</span>
-      </label>
-      <div class="row">
-        <button type="button" class="ghost" id="pickMap">🗺 Pick on map</button>
-        <button type="button" class="ghost" id="useLoc">📍 Use my location</button>
-      </div>
+    <form id="addForm" autocomplete="off">
+      <header class="sheet-head">
+        <h2 id="addTitle">Register a field</h2>
+        <button type="button" class="x" id="addCancelX" aria-label="Close">×</button>
+      </header>
+      <p class="hint">Tell Paala once. It works out the crop's stage every night from the sowing date.</p>
+
+      <fieldset>
+        <legend>Farmer</legend>
+        <label>Name <input name="name" lang="hi" required maxlength="40" placeholder="गुरप्रीत सिंह"></label>
+        <div class="row">
+          <label>WhatsApp number <input name="phone" inputmode="tel" maxlength="16" placeholder="98765 43210"></label>
+          <label><span>Email <span class="opt">optional</span></span><input name="email" type="email" maxlength="120" placeholder="name@gmail.com"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Village</legend>
+        <div class="row">
+          <label class="narrow">State
+            <select name="state" id="stateSel">
+              <option>Punjab</option><option>Haryana</option><option>Rajasthan</option>
+              <option>Uttar Pradesh</option><option>Madhya Pradesh</option><option>Bihar</option>
+              <option>Himachal Pradesh</option><option>Uttarakhand</option><option>Delhi</option>
+              <option>Gujarat</option><option>Jammu and Kashmir</option>
+            </select>
+          </label>
+          <label class="combo">Village or town
+            <input name="village" id="villageInput" required maxlength="60" role="combobox"
+                   aria-autocomplete="list" aria-expanded="false" aria-controls="villageList"
+                   placeholder="Start typing, e.g. Raikot">
+            <ul class="combo-list" id="villageList" role="listbox" hidden></ul>
+          </label>
+        </div>
+        <p class="loc-line"><span id="locText">No location yet.</span>
+          <button type="button" class="link-btn" id="pickMap">Pick on map</button> ·
+          <button type="button" class="link-btn" id="useLoc">Use my location</button></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Crop</legend>
+        <div class="row">
+          <label>Crop <select name="crop" required></select></label>
+          <label>Sowing date <input name="sowing_date" type="date" required></label>
+        </div>
+        <p class="stage-preview" id="stagePreview"></p>
+      </fieldset>
+
       <p class="form-error" id="addError" role="alert"></p>
       <div class="actions">
-        <button type="button" class="ghost" id="addCancel">Cancel</button>
-        <button type="submit" class="primary" id="addSave" value="save">Save and check tonight</button>
+        <button type="button" class="btn ghost" id="addCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="addSave">Save and check tonight</button>
       </div>
     </form>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="config.js"></script>
+  <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

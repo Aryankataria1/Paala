@@ -111,3 +111,35 @@ class StatusTests(unittest.TestCase):
             self.assertEqual(self._get_status()[1], {"transcribe": True})
             self._get_status()
         self.assertEqual(fake.list_transcription_jobs.call_count, 1)
+
+
+class ContactTests(unittest.TestCase):
+    def setUp(self):
+        self.fields, self.sns = mock.MagicMock(), mock.MagicMock()
+        self.fields.scan.return_value = {"Items": [dict(FARMERS[0])]}
+        for p in (mock.patch.object(handlers, "FIELDS", self.fields),
+                  mock.patch.object(handlers, "sns", self.sns),
+                  mock.patch.object(handlers, "TOPIC_ARN", "arn:topic")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _post(self, path, body):
+        resp = handlers.api({"rawPath": path, "requestContext": {"http": {"method": "POST"}},
+                             "body": json.dumps(body)}, None)
+        return resp["statusCode"], json.loads(resp["body"])
+
+    def test_contact_saves_and_subscribes_with_filter(self):
+        status, out = self._post("/contact", {"farmer_id": "f1", "phone": "98765 43210",
+                                              "email": "Farmer@Example.com"})
+        self.assertEqual(status, 200)
+        saved = self.fields.put_item.call_args.kwargs["Item"]
+        self.assertEqual((saved["phone"], saved["email"]), ("+919876543210", "farmer@example.com"))
+        self.assertEqual(out["phone_masked"], "+91 ••••• •3210")
+        self.assertNotIn("phone", out)  # never echo full contacts publicly
+        attrs = self.sns.subscribe.call_args.kwargs["Attributes"]
+        self.assertEqual(json.loads(attrs["FilterPolicy"]), {"farmer_id": ["f1"]})
+
+    def test_bad_phone_is_rejected(self):
+        status, _ = self._post("/contact", {"farmer_id": "f1", "phone": "12345"})
+        self.assertEqual(status, 400)
+        self.fields.put_item.assert_not_called()

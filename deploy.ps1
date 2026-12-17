@@ -35,6 +35,12 @@ Write-Host "Account $($who.Account)"
 cmd /c "aws lambda list-functions --max-items 1 --region $Region >nul 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "AWS services are not enabled on this account yet (activation pending). Try again once it is active." }
 
+Step "Finding the Amplify app (its URL goes into the alert messages)"
+$app = (Invoke-Aws amplify list-apps).apps | Where-Object { $_.name -eq $AmplifyAppName } | Select-Object -First 1
+if (-not $app) { $app = (Invoke-Aws amplify create-app --name $AmplifyAppName --platform WEB).app }
+$Site = "https://main.$($app.defaultDomain)"
+Write-Host "Site: $Site"
+
 Step "Building and deploying the SAM stack '$Stack'"
 Push-Location (Join-Path $Root "backend")
 try {
@@ -42,7 +48,9 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "sam build failed" }
   $samArgs = @("deploy", "--stack-name", $Stack, "--resolve-s3", "--capabilities", "CAPABILITY_IAM",
     "--region", $Region, "--no-confirm-changeset", "--no-fail-on-empty-changeset")
-  if ($AlertEmail) { $samArgs += @("--parameter-overrides", "AlertEmail=$AlertEmail") }
+  $overrides = @("SiteUrl=$Site")
+  if ($AlertEmail) { $overrides += "AlertEmail=$AlertEmail" }
+  $samArgs += @("--parameter-overrides") + $overrides
   sam @samArgs
   if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }
 } finally { Pop-Location }
@@ -53,9 +61,11 @@ $Api = $outputs["ApiUrl"]
 Write-Host "API: $Api"
 
 Step "Loading demo farmers into DynamoDB"
-$req = Join-Path $Work "seed.json"
-python (Join-Path $Root "backend\scripts\ddb_seed_request.py") $outputs["FieldsTableName"] $req
-Invoke-Aws dynamodb batch-write-item --request-items "file://$req" | Out-Null
+$seedDir = Join-Path $Work "seed"
+python (Join-Path $Root "backend\scripts\ddb_seed_request.py") $outputs["FieldsTableName"] $seedDir
+Get-ChildItem $seedDir -Filter *.json | ForEach-Object {
+  Invoke-Aws dynamodb update-item --cli-input-json "file://$($_.FullName)" | Out-Null
+}
 
 Step "Publishing the dashboard to AWS Amplify"
 $site = Join-Path $Work "site"
@@ -69,8 +79,6 @@ $zip = Join-Path $Work "site.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path (Join-Path $site "*") -DestinationPath $zip
 
-$app = (Invoke-Aws amplify list-apps).apps | Where-Object { $_.name -eq $AmplifyAppName } | Select-Object -First 1
-if (-not $app) { $app = (Invoke-Aws amplify create-app --name $AmplifyAppName --platform WEB).app }
 $branches = (Invoke-Aws amplify list-branches --app-id $app.appId).branches
 if (-not ($branches | Where-Object { $_.branchName -eq "main" })) { Invoke-Aws amplify create-branch --app-id $app.appId --branch-name main | Out-Null }
 $dep = Invoke-Aws amplify create-deployment --app-id $app.appId --branch-name main

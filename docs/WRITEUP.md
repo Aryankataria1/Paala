@@ -38,17 +38,27 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    farmers prefer listening to reading.
 5. **Delivery and history.** Amazon SNS sends the alert. DynamoDB keeps the fields and
    every alert sent.
-6. **Ask Paala.** The farmer can ask a follow-up by voice, such as *"क्या आज रात
-   सिंचाई करूं?"* (Should I water tonight?). Amazon Transcribe converts the Hindi
-   speech to text, Bedrock answers about **their own field tonight**, and Polly
-   speaks the reply. Off-topic questions are sent to the local Krishi Vigyan Kendra.
-7. **Field registration.** A farmer-producer organisation (FPO) or KVK officer registers
-   a farmer in under a minute: name, village, crop, growth stage, and the field's location
-   picked on the map. Paala checks that field from the very next evening.
-8. **Dashboard** for the FPO or KVK officer. It shows every
-   field on a map, a list sorted by risk, the night's temperature curve against
-   the crop's damage limit, the reasons for the risk (clear sky, calm air), and the
-   exact message each farmer received.
+6. **Ask Paala, on the farmer's own page.** Every alert links to a Hindi page made for a
+   phone: tonight's risk, what to do, a Listen button, the **next five nights**, and a chat.
+   The farmer taps the mic and asks, for example *"कल रात पाला पड़ेगा?"* (Will there be
+   frost tomorrow night?) or *"फसल की अवस्था क्या है?"* (What stage is my crop at?).
+   Answers are about **their own field** and are spoken back in Hindi. Other questions go
+   to the free Kisan Call Centre (1800-180-1551), one tap away on the page.
+7. **Register once; the stage updates itself.** A farmer-producer organisation (FPO) or KVK
+   officer registers a farmer in under a minute: name, WhatsApp number and email, the
+   village picked from a searchable dropdown (state, then village, with district), the crop
+   and its **sowing date**. Paala never asks for the growth stage again: a crop calendar
+   works it out every night from the days since sowing. Chickpea sown on 25 October is
+   vegetative on 18 December (frost-damaged below −2 °C) and starts flowering six days later
+   (damaged below +2 °C). From that night, Paala warns at a temperature it ignored the day before.
+8. **Alerts to the farmer's own email and WhatsApp.** Each farmer's email gets its own SNS
+   subscription filtered to their `farmer_id`. *Send on WhatsApp* opens WhatsApp with the
+   farmer's number and the Hindi alert, voice link and page link ready to send. The public
+   API only shows contacts masked.
+9. **Dashboard** for the FPO or KVK officer: a topographic or satellite map with every
+   field, a list sorted by risk, a season ruler showing each crop's stage, the night's
+   temperature curve against the crop's damage limit, the reasons for the risk, the
+   five-night outlook, and the exact message each farmer received.
 
 **Replay of a real frost night.** The same pipeline can run on any past night
 from the historical weather archive. Our demo replays **11–12 January 2026**, last
@@ -67,10 +77,10 @@ logic at work.
 | **Amazon Polly** | Hindi neural voice for alerts and answers |
 | **Amazon Transcribe** | Turns the farmer's spoken Hindi question into text |
 | **Amazon S3** | Stores voice notes and question audio (deleted after 14 days) |
-| **Amazon SNS** | Delivers the alert |
+| **Amazon SNS** | Delivers the alert by email; each farmer's subscription has a filter policy so they only get their own |
 | **Amazon DynamoDB** | Registered fields and alert history (the exact message and voice note each farmer got) |
-| **Amazon API Gateway** | HTTP API for the dashboard (`/scan`, `/ask`, `/transcribe`, …) |
-| **AWS Amplify** | Hosts the dashboard |
+| **Amazon API Gateway** | HTTP API for the dashboard and farmer page (`/scan`, `/farmer`, `/ask`, `/contact`, `/share`, `/transcribe`, …) |
+| **AWS Amplify** | Hosts the officer dashboard and the farmer's page |
 | **AWS SAM** | The whole stack is one `template.yaml`; `deploy.ps1` deploys it, loads data and publishes the dashboard in one command |
 
 The architecture is serverless and event-driven. It costs nothing while idle,
@@ -87,17 +97,23 @@ and one scan per evening covers every registered field.
 - Crop damage limits are prototype values from agronomy guidance. They should be checked
   against KVK and ICAR advisories, and the crop-temperature model calibrated with field
   sensors.
-- SMS to Indian numbers needs DLT sender registration, so the demo delivers by email.
-  The next channels are WhatsApp and an automated voice call (Amazon Connect) for
-  basic phones.
+- SMS to Indian numbers needs DLT sender registration, and automatic WhatsApp sending needs a
+  WhatsApp Business number (AWS End User Messaging Social). So alerts go out automatically by
+  email, and WhatsApp is one tap by the officer. Next: automatic WhatsApp and an automated
+  voice call (Amazon Connect) for basic phones.
+- The dashboard has no sign-in yet; contacts are masked in the public API. Production would
+  put the officer view behind Amazon Cognito.
+- Growth calendars are typical North Indian timings; varieties differ by a week or two.
 - Next: Punjabi and Rajasthani voices, sign-up by missed call, and alerts at village level
   shared through the farmer-producer organisation.
 
 ## Data and credits
 
 Weather data from [Open-Meteo](https://open-meteo.com) (CC BY 4.0), including its
-historical archive. Map by [Leaflet](https://leafletjs.com) (BSD-2) with Esri
-World Dark Gray tiles. Demo farmers are fictional.
+historical archive. Village search: Open-Meteo geocoding (GeoNames, CC BY 4.0). Map by
+[Leaflet](https://leafletjs.com) (BSD-2) with Esri World Topographic and World Imagery
+basemaps. Fonts: Fraunces, IBM Plex, Tiro Devanagari Hindi and Noto Sans Devanagari (SIL OFL).
+Demo farmers are fictional.
 
 ## AI tools used
 

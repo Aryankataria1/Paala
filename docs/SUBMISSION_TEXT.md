@@ -10,10 +10,11 @@ Hindi frost warnings, with a voice note, that reach North Indian farmers by 5 PM
 **Short description (2–3 sentences):**
 Paala checks every registered field each evening at 5 PM, estimates how cold the crop itself
 will get overnight, and compares it with the damage limit for that crop at its current growth
-stage. Farmers at risk get a Hindi alert with a voice note saying exactly what to do tonight
-(light irrigation, smoke, covers), and can ask follow-up questions about their own field. It
-runs serverless on AWS: EventBridge, Lambda, Polly, S3, SNS, DynamoDB, API Gateway and Amplify,
-with Bedrock and Transcribe wired in.
+stage, which it works out every night from the sowing date. Farmers at risk get a Hindi alert
+with a voice note (email, or WhatsApp in one tap) saying exactly what to do tonight, and a link
+to their own page where they can ask follow-up questions by voice and see the next five nights.
+It runs serverless on AWS: EventBridge, Lambda, Polly, S3, SNS, DynamoDB, API Gateway and
+Amplify, with Bedrock and Transcribe wired in.
 
 **Links:**
 - Repo: https://github.com/Aryankataria1/Paala
@@ -39,10 +40,10 @@ their crop, in Hindi, with a voice note, and tells them exactly what to do.
 
 In this demo:
 0:00 The problem: one clear night can destroy a flowering mustard or chickpea crop
-0:25 Replay of the real frost night of 11–12 January 2026
-0:50 Why this crop, why tonight: crop temperature vs the crop-stage damage limit
-1:20 The Hindi message, the Amazon Polly voice note and the alert email
-1:45 Ask Paala: questions about your own field
+0:20 Register once: village from a list, sowing date, WhatsApp number
+0:45 Replay of the real frost night of 11–12 January 2026: why this crop, why tonight
+1:15 The Hindi alert: Amazon Polly voice, email via Amazon SNS, WhatsApp in one tap
+1:40 The farmer's own page: ask by voice about tomorrow night and the crop's stage
 2:10 Built on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Amplify
 
 Live: https://main.d1atticl6qewds.amplifyapp.com
