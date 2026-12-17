@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1340 640" width="1340" height="640" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a5d8ff"/>
+    </marker>
+    <style>
+      .box { fill: #15233d; stroke-width: 2; }
+      .t { fill: #e6edf7; font-size: 15px; font-weight: 700; text-anchor: middle; }
+      .s { fill: #93a4c0; font-size: 12px; text-anchor: middle; }
+      .lane { fill: #a5d8ff; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+      .lbl { fill: #93a4c0; font-size: 11px; text-anchor: middle; }
+      .a { stroke: #a5d8ff; stroke-width: 2; fill: none; marker-end: url(#arr); }
+      .d { stroke: #a5d8ff; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; marker-end: url(#arr); }
+    </style>
+  </defs>
+
+  <rect width="1340" height="640" rx="18" fill="#0b1220"/>
+  <text x="30" y="44" fill="#e6edf7" font-size="24" font-weight="700">Paala <tspan fill="#a5d8ff">पाला</tspan> · architecture on AWS</text>
+  <text x="30" y="68" fill="#93a4c0" font-size="13">Serverless and event-driven. Region ap-south-1 (Mumbai); Bedrock called on demand in us-east-1.</text>
+
+  <!-- ===== Lane 1: nightly alert ===== -->
+  <text class="lane" x="30" y="108">① EVERY EVENING AT 5 PM IST: FROST ALERT</text>
+
+  <!-- x positions: 30 + i*163, w=135 -->
+  <g>
+    <rect class="box" x="30" y="125" width="135" height="78" rx="12" stroke="#E7157B"/>
+    <text class="t" x="97" y="158">EventBridge</text><text class="s" x="97" y="178">daily schedule</text>
+  </g>
+  <g>
+    <rect class="box" x="193" y="125" width="135" height="78" rx="12" stroke="#ED7100"/>
+    <text class="t" x="260" y="158">Lambda</text><text class="s" x="260" y="178">nightly_scan</text>
+  </g>
+  <g>
+    <rect class="box" x="356" y="125" width="135" height="78" rx="12" stroke="#6b7a94" stroke-dasharray="4 3"/>
+    <text class="t" x="423" y="158">Open-Meteo</text><text class="s" x="423" y="178">hourly forecast</text>
+  </g>
+  <g>
+    <rect class="box" x="519" y="125" width="135" height="78" rx="12" stroke="#a5d8ff"/>
+    <text class="t" x="586" y="152">Frost risk</text><text class="t" x="586" y="170">engine</text><text class="s" x="586" y="190">crop × growth stage</text>
+  </g>
+  <g>
+    <rect class="box" x="682" y="125" width="135" height="78" rx="12" stroke="#01A88D"/>
+    <text class="t" x="749" y="158">Bedrock</text><text class="s" x="749" y="178">Nova Lite · Hindi advice</text>
+  </g>
+  <g>
+    <rect class="box" x="845" y="125" width="135" height="78" rx="12" stroke="#01A88D"/>
+    <text class="t" x="912" y="158">Polly</text><text class="s" x="912" y="178">Hindi voice (Kajal)</text>
+  </g>
+  <g>
+    <rect class="box" x="1008" y="125" width="135" height="78" rx="12" stroke="#E7157B"/>
+    <text class="t" x="1075" y="158">SNS</text><text class="s" x="1075" y="178">alert delivery</text>
+  </g>
+  <g>
+    <rect class="box" x="1171" y="125" width="139" height="78" rx="12" stroke="#f5d142"/>
+    <text class="t" x="1240" y="158">👨‍🌾 Farmer</text><text class="s" x="1240" y="178">message + voice</text>
+  </g>
+
+  <path class="a" d="M165,164 H191"/>
+  <path class="a" d="M328,164 H354"/>
+  <path class="a" d="M491,164 H517"/>
+  <path class="a" d="M654,164 H680"/>
+  <path class="a" d="M817,164 H843"/>
+  <path class="a" d="M980,164 H1006"/>
+  <path class="a" d="M1143,164 H1169"/>
+
+  <!-- S3 under Polly -->
+  <g>
+    <rect class="box" x="845" y="250" width="135" height="64" rx="12" stroke="#7AA116"/>
+    <text class="t" x="912" y="278">S3</text><text class="s" x="912" y="297">voice notes (14 days)</text>
+  </g>
+  <path class="a" d="M912,203 V248"/>
+
+  <!-- DynamoDB between lanes -->
+  <g>
+    <rect class="box" x="193" y="250" width="298" height="64" rx="12" stroke="#3B48CC"/>
+    <text class="t" x="342" y="278">DynamoDB</text><text class="s" x="342" y="297">registered fields · alert history</text>
+  </g>
+  <path class="a" d="M260,203 V248"/>
+  <text class="lbl" x="296" y="232">read fields, log alerts</text>
+
+  <!-- ===== Lane 2: dashboard + Ask Paala ===== -->
+  <text class="lane" x="30" y="372">② DASHBOARD AND “ASK PAALA” VOICE QUESTIONS</text>
+
+  <g>
+    <rect class="box" x="30" y="390" width="135" height="78" rx="12" stroke="#DD344C"/>
+    <text class="t" x="97" y="418">Amplify</text><text class="s" x="97" y="438">dashboard · map</text><text class="s" x="97" y="455">🎤 farmer's question</text>
+  </g>
+  <g>
+    <rect class="box" x="193" y="390" width="135" height="78" rx="12" stroke="#E7157B"/>
+    <text class="t" x="260" y="423">API Gateway</text><text class="s" x="260" y="443">HTTP API</text>
+  </g>
+  <g>
+    <rect class="box" x="356" y="390" width="135" height="78" rx="12" stroke="#ED7100"/>
+    <text class="t" x="423" y="423">Lambda</text><text class="s" x="423" y="443">/scan · /ask · /transcribe</text>
+  </g>
+  <g>
+    <rect class="box" x="519" y="390" width="135" height="78" rx="12" stroke="#01A88D"/>
+    <text class="t" x="586" y="423">Transcribe</text><text class="s" x="586" y="443">Hindi speech → text</text>
+  </g>
+  <g>
+    <rect class="box" x="682" y="390" width="135" height="78" rx="12" stroke="#01A88D"/>
+    <text class="t" x="749" y="418">Bedrock</text><text class="s" x="749" y="438">answers from that</text><text class="s" x="749" y="455">field's facts only</text>
+  </g>
+  <g>
+    <rect class="box" x="845" y="390" width="135" height="78" rx="12" stroke="#01A88D"/>
+    <text class="t" x="912" y="423">Polly</text><text class="s" x="912" y="443">spoken reply</text>
+  </g>
+
+  <path class="a" d="M165,429 H191"/>
+  <path class="a" d="M328,429 H354"/>
+  <path class="a" d="M491,429 H517"/>
+  <path class="a" d="M654,429 H680"/>
+  <path class="a" d="M817,429 H843"/>
+  <path class="d" d="M912,468 V500 H97 V470"/>
+  <text class="lbl" x="505" y="518">answer text + audio back to the farmer</text>
+  <path class="d" d="M423,388 V316"/>
+
+  <!-- footer -->
+  <rect x="30" y="556" width="1280" height="56" rx="12" fill="#0f1a2e" stroke="#22355a"/>
+  <text x="50" y="580" fill="#e6edf7" font-size="14" font-weight="700">One AWS SAM template deploys it all</text>
+  <text x="50" y="600" fill="#93a4c0" font-size="12">Costs nothing while idle · one scan per evening covers every registered field · Bedrock falls back to Hindi templates</text>
+  <g font-size="11" fill="#93a4c0">
+    <rect x="1010" y="570" width="10" height="10" rx="2" fill="#ED7100"/><text x="1025" y="579">compute</text>
+    <rect x="1085" y="570" width="10" height="10" rx="2" fill="#01A88D"/><text x="1100" y="579">AI / ML</text>
+    <rect x="1155" y="570" width="10" height="10" rx="2" fill="#E7157B"/><text x="1170" y="579">integration</text>
+    <rect x="1010" y="590" width="10" height="10" rx="2" fill="#3B48CC"/><text x="1025" y="599">database</text>
+    <rect x="1085" y="590" width="10" height="10" rx="2" fill="#7AA116"/><text x="1100" y="599">storage</text>
+    <rect x="1155" y="590" width="10" height="10" rx="2" fill="#DD344C"/><text x="1170" y="599">frontend</text>
+  </g>
+</svg>

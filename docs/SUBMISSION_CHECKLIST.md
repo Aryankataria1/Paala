@@ -45,5 +45,5 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [ ] AWS account + `sam deploy` (Mumbai, ap-south-1)
 - [ ] Bedrock Nova Lite access enabled; Polly, Transcribe and SNS email tested live
 - [ ] Dashboard hosted on Amplify (live URL in the README)
-- [ ] Architecture diagram image for the README and video
+- [x] Architecture diagram (docs/architecture.svg) and README screenshots
 - [ ] Video recorded, uploaded, link checked

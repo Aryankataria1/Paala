@@ -9,6 +9,8 @@ or covering a nursery can save the crop. But a farmer has to know **by 5 PM that
 tonight is the night**, and general weather apps show air temperature, not frost
 risk for *their* crop at *its* growth stage.
 
+![Paala dashboard replaying the frost night of 11–12 Jan 2026](docs/screenshots/dashboard-frost-replay.png)
+
 **Paala** checks tonight's forecast for every registered field at 5 PM. It
 estimates how cold the crop itself will get and compares that with the crop
 stage's frost limit. If the crop is at risk, it sends the farmer a short **Hindi
@@ -16,24 +18,7 @@ voice message** saying what to do and when.
 
 ## How it works
 
-```
-EventBridge (5 PM IST daily)
-        │
-        ▼
-Lambda: nightly_scan ──► Open-Meteo hourly forecast (free)
-        │                 temp, dew point, cloud, wind, surface temp
-        ├─► Frost risk engine: canopy temp ≈ air − radiative cooling
-        │   (clear sky, calm wind, dry air) vs. crop-stage critical temp
-        ├─► Amazon Bedrock (Nova): personalised Hindi advice
-        ├─► Amazon Polly (Kajal, hi-IN neural): voice note → S3
-        ├─► Amazon SNS: alert with text + voice link
-        └─► DynamoDB: fields + alert history
-                              ▲
-API Gateway + Lambda: api ────┘──► Dashboard (Amplify)
-        │
-        └─ Ask Paala: farmer's voice question ─► Amazon Transcribe (hi-IN)
-             ─► Bedrock answers from that field's facts ─► Polly reply
-```
+![Paala architecture on AWS](docs/architecture.svg)
 
 | AWS service | Role |
 |---|---|
@@ -82,6 +67,12 @@ simple Hindi without suggesting chemicals. Off-topic questions are redirected to
 the local Krishi Vigyan Kendra. Locally, a rule-based Hindi responder answers the
 common questions, and the browser's speech recognition stands in for Transcribe.
 
+### Screenshots
+
+| Ask Paala: a voice question answered in Hindi | Tonight: live forecast, all fields safe |
+|---|---|
+| ![Ask Paala](docs/screenshots/ask-paala.png) | ![Tonight view](docs/screenshots/dashboard-tonight.png) |
+
 ## Run locally (no AWS account needed)
 
 ```bash
@@ -91,6 +82,9 @@ python scripts/run_local.py               # tonight's live scan for the seed far
 python scripts/run_local.py --night demo  # replay last winter's frost night (11-12 Jan 2026)
 python scripts/serve_local.py             # dashboard at http://localhost:8787
 ```
+
+Demo deep links: `http://localhost:8787/?night=demo&field=f006` opens the frost replay
+on the Sri Ganganagar chickpea field. Add `&ask=धुआं कब करना है?` to ask a question.
 
 The dashboard's **Replay** tab runs the same pipeline on the real weather of
 11–12 January 2026 (Open-Meteo historical archive), last winter's coldest night

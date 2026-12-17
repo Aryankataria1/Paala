@@ -31,6 +31,7 @@ const markers = L.layerGroup().addTo(map);
 let results = [];
 let activeId = null;
 let currentNight = "tonight";
+let failed = [];
 
 // ---------- data ----------
 async function load(night) {
@@ -47,6 +48,7 @@ async function load(night) {
     const data = await res.json();
     results = data.results.filter((r) => !r.error)
       .sort((a, b) => ORDER[a.risk.level] - ORDER[b.risk.level] || b.risk.score - a.risk.score);
+    failed = data.results.filter((r) => r.error);
     render();
   } catch (e) {
     $("#list").innerHTML = `<div class="error">Could not scan fields: ${esc(e.message)}</div>`;
@@ -60,7 +62,11 @@ function render() {
   $("#summary").innerHTML = Object.entries(counts).map(([lvl, n]) =>
     `<div class="stat ${lvl}"><b>${n}</b><span>${lvl.toLowerCase()}</span></div>`).join("");
 
-  $("#list").innerHTML = results.map((r) => {
+  const notice = failed.length
+    ? `<div class="error">⚠ ${failed.length} field(s) could not be checked: ${esc(failed[0].error)}.
+        <button class="retry">Retry</button></div>`
+    : "";
+  $("#list").innerHTML = notice + results.map((r) => {
     const f = r.farmer, k = r.risk;
     return `<button class="card" data-id="${esc(r.farmer_id)}">
       <span class="bar bg-${k.level}"></span>
@@ -73,6 +79,8 @@ function render() {
   }).join("");
   document.querySelectorAll(".card").forEach((el) =>
     el.addEventListener("click", () => select(el.dataset.id)));
+  const retry = document.querySelector(".retry");
+  if (retry) retry.onclick = () => load(currentNight);
 
   markers.clearLayers();
   results.forEach((r) => {
@@ -84,19 +92,19 @@ function render() {
       .on("click", () => select(r.farmer_id))
       .addTo(markers);
   });
-  if (results.length) map.fitBounds(results.map((r) => [r.farmer.lat, r.farmer.lon]), { padding: [60, 60] });
+  if (results.length) map.fitBounds(results.map((r) => [r.farmer.lat, r.farmer.lon]), { padding: [60, 60], animate: false });
 }
 
-function select(id) {
+function select(id, animate = true) {
   activeId = id;
   const r = results.find((x) => x.farmer_id === id);
   if (!r) return;
   document.querySelectorAll(".card").forEach((el) => el.classList.toggle("active", el.dataset.id === id));
-  map.flyTo([r.farmer.lat, r.farmer.lon], 9, { duration: 0.6 });
 
   const f = r.farmer, k = r.risk, c = k.coldest;
   const d = $("#detail");
   d.hidden = false;
+  focusField(r, d, animate);
   d.innerHTML = `
     <button class="close" aria-label="Close">×</button>
     <span class="badge bg-${k.level}">${LEVEL_TEXT[k.level].toUpperCase()}</span>
@@ -161,7 +169,7 @@ function setupAsk(d, r) {
     el.lang = "hi";
     el.innerHTML = esc(text) + extra;
     chat.appendChild(el);
-    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    d.scrollTo({ top: d.scrollHeight, behavior: "smooth" }); // scroll only the panel, never the page
     return el;
   };
 
@@ -240,6 +248,15 @@ async function recordAndTranscribe(mic, input, ask) {
   setTimeout(() => recorder && recorder.stop(), 8000); // max 8 s question
 }
 
+// Centre the field in the part of the map not covered by the detail panel.
+function focusField(r, panel, animate) {
+  const z = 9, ll = L.latLng(r.farmer.lat, r.farmer.lon);
+  const shift = window.innerWidth > 860 ? panel.offsetWidth / 2 : 0;
+  const center = map.unproject(map.project(ll, z).add([shift, 0]), z);
+  if (animate) map.flyTo(center, z, { duration: 0.6 });
+  else map.setView(center, z, { animate: false });
+}
+
 function chart(k) {
   const W = 400, H = 150, P = { l: 30, r: 8, t: 10, b: 20 };
   const pts = k.timeline;
@@ -281,4 +298,19 @@ document.querySelectorAll(".night-toggle button").forEach((b) => b.addEventListe
   load(b.dataset.night);
 }));
 
-load("tonight");
+// Deep links for demos: ?night=demo&field=f006&ask=धुआं कब करना है?
+(async () => {
+  const p = new URLSearchParams(location.search);
+  const night = p.get("night") === "demo" ? "demo" : "tonight";
+  document.querySelectorAll(".night-toggle button").forEach((x) =>
+    x.setAttribute("aria-selected", x.dataset.night === night));
+  await load(night);
+  if (p.get("field")) {
+    select(p.get("field"), false);
+    if (p.get("ask")) {
+      const d = $("#detail");
+      d.querySelector(".ask-form input").value = p.get("ask");
+      d.querySelector(".ask-form").requestSubmit();
+    }
+  }
+})();

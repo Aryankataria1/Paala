@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from .advice import make_advice
-from .forecast import DEMO_NIGHT, get_overnight
+from .forecast import DEMO_NIGHT, get_overnight, get_overnight_many
 from .risk import assess
 
 
@@ -17,9 +17,8 @@ def parse_night(value: str | None) -> date | None:
     return date.fromisoformat(value)
 
 
-def scan_field(farmer: dict, night_of: date | None = None) -> dict:
+def _result(farmer: dict, hours: list[dict]) -> dict:
     try:
-        hours = get_overnight(float(farmer["lat"]), float(farmer["lon"]), night_of)
         risk = assess(hours, farmer["crop"], farmer["stage"])
         return {"farmer_id": farmer["farmer_id"], "farmer": farmer,
                 "risk": risk, "advice": make_advice(farmer, risk)}
@@ -27,6 +26,22 @@ def scan_field(farmer: dict, night_of: date | None = None) -> dict:
         return {"farmer_id": farmer.get("farmer_id"), "farmer": farmer, "error": str(e)}
 
 
+def scan_field(farmer: dict, night_of: date | None = None) -> dict:
+    try:
+        hours = get_overnight(float(farmer["lat"]), float(farmer["lon"]), night_of)
+    except Exception as e:
+        return {"farmer_id": farmer.get("farmer_id"), "farmer": farmer, "error": str(e)}
+    return _result(farmer, hours)
+
+
 def scan_all(farmers: list[dict], night_of: date | None = None) -> list[dict]:
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        return list(pool.map(lambda f: scan_field(f, night_of), farmers))
+    """One weather request for all fields, then risk + advice per field in parallel."""
+    if not farmers:
+        return []
+    try:
+        nights = get_overnight_many([(float(f["lat"]), float(f["lon"])) for f in farmers], night_of)
+    except Exception as e:
+        return [{"farmer_id": f.get("farmer_id"), "farmer": f, "error": f"weather unavailable: {e}"}
+                for f in farmers]
+    with ThreadPoolExecutor(max_workers=8) as pool:  # parallel Bedrock calls when enabled
+        return list(pool.map(lambda fh: _result(*fh), zip(farmers, nights)))
