@@ -1,0 +1,9 @@
+[
+  {"farmer_id": "f001", "name": "गुरप्रीत", "village": "लुधियाना", "lat": 30.90, "lon": 75.85, "crop": "mustard", "stage": "flowering", "lang": "hi"},
+  {"farmer_id": "f002", "name": "सुखविंदर", "village": "बठिंडा", "lat": 30.21, "lon": 74.95, "crop": "wheat", "stage": "tillering", "lang": "hi"},
+  {"farmer_id": "f003", "name": "रामेश्वर", "village": "हिसार", "lat": 29.15, "lon": 75.72, "crop": "mustard", "stage": "pod_filling", "lang": "hi"},
+  {"farmer_id": "f004", "name": "सुनीता", "village": "आगरा", "lat": 27.18, "lon": 78.01, "crop": "potato", "stage": "tuber_bulking", "lang": "hi"},
+  {"farmer_id": "f005", "name": "भरत", "village": "भरतपुर", "lat": 27.22, "lon": 77.49, "crop": "mustard", "stage": "flowering", "lang": "hi"},
+  {"farmer_id": "f006", "name": "हरदेव", "village": "श्रीगंगानगर", "lat": 29.90, "lon": 73.88, "crop": "chickpea", "stage": "flowering", "lang": "hi"},
+  {"farmer_id": "f007", "name": "कमला", "village": "मेरठ", "lat": 28.98, "lon": 77.71, "crop": "tomato", "stage": "nursery", "lang": "hi"}
+]
