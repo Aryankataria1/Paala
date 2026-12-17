@@ -1,0 +1,49 @@
+# Winter Hacks 2026: submission checklist for Paala
+
+Deadline: **Sunday 20 Dec 2026, midnight IST.** Target: submit by **Sunday 6 PM**.
+Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
+
+## Eligibility (every team member, on their own account)
+
+- [ ] Registered on WeMakeDevs and **checked in** to Winter Hacks
+- [ ] AWS Builder Center profile created (free, no card needed)
+- [ ] **Student enrollment verified on Builder Center**. This is mandatory, and the fast-track interview checks it. Upload a student ID, fee receipt or enrollment letter.
+- [ ] Profile picture and bio added on Builder Center (asked for, and earns badges)
+- [ ] Optional: joined the WeMakeDevs space on Builder Center and introduced yourself
+
+> Builder Center is your **identity and verification**. It is **not** an AWS account:
+> it can't run Lambda, Bedrock, etc. Deploying needs a separate AWS account
+> (new accounts get up to $200 in credits; more can be requested from the organisers).
+
+## Judging criteria → where Paala covers each one
+
+| # | Criterion | How Paala covers it | Show it in the video at |
+|---|---|---|---|
+| 01 | Idea and impact | Frost damages rabi crops across North India every Dec–Jan; acting by evening (light irrigation, smoke, covers) protects the crop. A specific person (a mustard or chickpea farmer), a specific decision, Hindi voice delivery. | 0:00–0:25 |
+| 02 | Built on AWS | EventBridge → Lambda → Bedrock (Nova) → Polly → S3 → SNS, DynamoDB, API Gateway, Transcribe, Amplify. **Must be visible in the video**, not just the writeup. | 1:45–2:35 |
+| 03 | Design and usability | Map dashboard, risk list, overnight chart against the crop's damage limit, Hindi message bubble, Ask Paala chat with suggested questions, mobile layout | 0:25–1:45 |
+| 04 | Execution | One complete flow works end to end: forecast → risk → Hindi advice → voice → alert. Real weather, including a replay of a real frost night. 12 unit tests. | throughout |
+| 05 | Demo video | Under 3 minutes, YouTube public or unlisted, link checked in a signed-out browser | — |
+
+## Hard rules
+
+- [x] Repo created during the event (first commit 17 Dec 2026). Keep committing daily.
+- [ ] Repo is **public** on GitHub before submitting
+- [ ] Video shows AWS in use: console screens and live calls, not just logos
+- [ ] Every feature mentioned in the writeup appears in the video
+- [ ] Writeup lists the AI coding tools used (see WRITEUP.md)
+- [ ] Third-party code and data credited with licences (Open-Meteo, Leaflet, Esri tiles)
+- [ ] One submission per team, on the Winter Hacks form
+
+## Build status
+
+- [x] Frost risk engine with crop-stage limits
+- [x] Hindi advice (Bedrock + template fallback)
+- [x] Replay of the real frost night of 11–12 Jan 2026
+- [x] Map dashboard
+- [x] Ask Paala (voice and text questions)
+- [ ] AWS account + `sam deploy` (Mumbai, ap-south-1)
+- [ ] Bedrock Nova Lite access enabled; Polly, Transcribe and SNS email tested live
+- [ ] Dashboard hosted on Amplify (live URL in the README)
+- [ ] Architecture diagram image for the README and video
+- [ ] Video recorded, uploaded, link checked

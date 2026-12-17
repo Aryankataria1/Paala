@@ -18,7 +18,7 @@ from decimal import Decimal
 import boto3
 
 from paala.api import route
-from paala.scan import scan_all
+from paala.scan import parse_night, scan_all
 
 ddb = boto3.resource("dynamodb")
 FIELDS = ddb.Table(os.environ.get("FIELDS_TABLE", "paala-fields"))
@@ -51,8 +51,9 @@ def voice(text: str, key: str) -> str:
 
 
 def nightly_scan(event, context):
+    """Scheduled run uses tonight. Invoke with {"night": "demo"} or {"night": "YYYY-MM-DD"} to replay."""
     farmers = _from_ddb(FIELDS.scan()["Items"])
-    results = scan_all(farmers)
+    results = scan_all(farmers, parse_night((event or {}).get("night")))
     by_id = {f["farmer_id"]: f for f in farmers}
     sent = 0
     for r in results:
