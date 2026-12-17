@@ -67,7 +67,9 @@ def _post(path: str, payload: dict) -> dict:
         headers={"Authorization": f"Bearer {secret('token')}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
-            return json.loads(r.read())
+            out = json.loads(r.read())
+            print(f"whatsapp sent {payload.get('type')}: {out.get('messages', [{}])[0].get('id')}")
+            return out
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:400]
         raise RuntimeError(f"WhatsApp API {e.code}: {detail}") from None
@@ -132,6 +134,13 @@ def inbound(body: dict) -> list[dict]:
                     msg["media_id"] = m["audio"].get("id")
                 out.append(msg)
     return out
+
+
+def statuses(body: dict) -> list[dict]:
+    """Delivery receipts (sent / delivered / read / failed, with error details)."""
+    return [{"status": st.get("status"), "recipient": st.get("recipient_id"), "errors": st.get("errors")}
+            for entry in body.get("entry", []) for change in entry.get("changes", [])
+            for st in change.get("value", {}).get("statuses", [])]
 
 
 def download_media(media_id: str) -> tuple[bytes, str]:

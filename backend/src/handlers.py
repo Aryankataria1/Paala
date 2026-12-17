@@ -313,7 +313,10 @@ def whatsapp_webhook(event, method: str, q: dict):
     headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
     if not wa.verify_signature(raw, headers.get("x-hub-signature-256")):
         return _resp(401, {"error": "bad signature"})
-    for m in wa.inbound(json.loads(raw or b"{}")):
+    payload = json.loads(raw or b"{}")
+    for st in wa.statuses(payload):  # delivery receipts; failures say why a message didn't arrive
+        print(f"whatsapp status: {json.dumps(st, ensure_ascii=False)[:600]}")
+    for m in wa.inbound(payload):
         try:
             handle_whatsapp_message(m)
         except Exception as e:  # always 200, or Meta keeps retrying
