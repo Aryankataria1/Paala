@@ -168,6 +168,15 @@ class TwilioTests(unittest.TestCase):
         self.assertEqual((v["type"], v["media_id"]), ("audio", "https://api.twilio.com/m"))
         self.assertEqual(wa.twilio_inbound({"From": "whatsapp:+1", "MessageStatus": "delivered"}), [])
 
+    def test_twiml_reply_collects_text_and_voice(self):
+        wa.start_twiml_reply()
+        wa.send_text("+919876543210", "पाला & सलाह")
+        wa.send_voice("+919876543210", "https://s3/x.ogg?a=1&b=2")
+        xml = wa.finish_twiml_reply()
+        self.assertIn("<Message><Body>पाला &amp; सलाह</Body></Message>", xml)
+        self.assertIn("<Message><Media>https://s3/x.ogg?a=1&amp;b=2</Media></Message>", xml)
+        self.assertIsNone(wa._twiml)
+
     def test_signature(self):
         import base64
         url, form = "https://x.example/whatsapp/twilio", {"Body": "hi", "From": "whatsapp:+91"}
@@ -188,6 +197,7 @@ class TwilioTests(unittest.TestCase):
                 mock.patch.object(handlers, "send_voice_alert") as voice:
             out = handlers.api(event, None)
         self.assertEqual(out["statusCode"], 200)
+        self.assertIn("<Response>", out["body"])
         self.assertEqual(sig.call_args.args[0], "https://x.example/whatsapp/twilio")
         self.assertEqual(voice.call_args.args[:3], ("+919876543210", "f1", "सलाह"))
 

@@ -185,7 +185,33 @@ def _twilio_basic() -> str:
     return "Basic " + base64.b64encode(pair).decode()
 
 
+# While answering a Twilio webhook, replies are collected here and returned as TwiML
+# (a direct reply), which Twilio trial senders allow; API sends there need a template.
+_twiml: list[dict] | None = None
+
+
+def start_twiml_reply() -> None:
+    global _twiml
+    _twiml = []
+
+
+def finish_twiml_reply() -> str:
+    global _twiml
+    from xml.sax.saxutils import escape
+    msgs, _twiml = _twiml or [], None
+    parts = []
+    for m in msgs:
+        inner = (f"<Body>{escape(m['Body'])}</Body>" if "Body" in m else "") + \
+                (f"<Media>{escape(m['MediaUrl'])}</Media>" if "MediaUrl" in m else "")
+        parts.append(f"<Message>{inner}</Message>")
+    return f'<?xml version="1.0" encoding="UTF-8"?><Response>{"".join(parts)}</Response>'
+
+
 def twilio_send(to: str, **fields) -> dict:
+    if _twiml is not None:
+        _twiml.append(fields)
+        print(f"whatsapp reply via twilio twiml ({'media' if 'MediaUrl' in fields else 'text'})")
+        return {"sid": None, "status": "twiml"}
     form = {"From": secret("twilio_from"), "To": f"whatsapp:+{wa_number(to)}", **fields}
     if secret("twilio_status_url"):  # delivery receipts come back to the webhook and are logged
         form["StatusCallback"] = secret("twilio_status_url")

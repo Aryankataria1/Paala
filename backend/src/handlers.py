@@ -337,12 +337,16 @@ def twilio_webhook(event):
         return {"statusCode": 403, "body": "forbidden"}
     if form.get("MessageStatus") and not form.get("Body"):
         print(f"whatsapp status: {json.dumps({k: form.get(k) for k in ('MessageStatus', 'ErrorCode', 'ErrorMessage', 'To')})}")
-    for m in wa.twilio_inbound(form):
-        try:
-            handle_whatsapp_message(m)
-        except Exception as e:
-            print(f"whatsapp message failed: {e}")
-    return {"statusCode": 200, "headers": {"Content-Type": "text/xml"}, "body": "<Response/>"}
+    wa.start_twiml_reply()
+    try:
+        for m in wa.twilio_inbound(form):
+            try:
+                handle_whatsapp_message(m)
+            except Exception as e:
+                print(f"whatsapp message failed: {e}")
+    finally:
+        twiml = wa.finish_twiml_reply()
+    return {"statusCode": 200, "headers": {"Content-Type": "text/xml; charset=utf-8"}, "body": twiml}
 
 
 def whatsapp_send_now(body: dict):
