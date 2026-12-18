@@ -70,11 +70,17 @@ class BotTests(unittest.TestCase):
 
     def test_button_question_is_answered_by_voice(self):
         with mock.patch.object(handlers, "answer", return_value={"text": "जवाब"}) as ans:
-            self.post({"callback_query": {"id": "c", "data": "q:कल रात पाला पड़ेगा?", "from": {},
+            self.post({"callback_query": {"id": "c", "data": "q:frost", "from": {},
                                           "message": {"chat": {"id": 111}}}})
         self.assertEqual(ans.call_args.args[0], "कल रात पाला पड़ेगा?")
         self.assertEqual(tg.send_text.call_args_list[0].args, (111, "जवाब"))
         tg.answer_callback.assert_called_once_with("c")
+
+    def test_button_data_fits_telegram_64_byte_limit(self):
+        for _, data in handlers.QUICK + handlers.DEMO_BUTTON:
+            self.assertLessEqual(len(data.encode("utf-8")), 64, data)
+        for _, data in handlers.QUICK:
+            self.assertIn(data[2:], handlers.QUESTIONS)
 
     def test_unlinked_chat_gets_help_with_demo_button(self):
         self.post({"message": {"chat": {"id": 999}, "from": {}, "text": "hello"}})

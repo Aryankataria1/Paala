@@ -199,7 +199,7 @@ async function select(id, animate = true) {
   paalaStatus.then((st) => { if (st.whatsapp) waBtn.textContent = "Send WhatsApp voice alert"; });
   const tgBtn = $(".tg", d);
   tgBtn.onclick = () => sendTelegram(f, tgBtn);
-  paalaStatus.then((st) => { tgBtn.hidden = !st.telegram; });
+  paalaStatus.then((st) => { tgBtn.hidden = !st.telegram || !f.telegram_connected; });
   renderContacts(d, r);
   mountChat($(".chat-root", d), f.farmer_id, night);
   d.scrollTop = 0;

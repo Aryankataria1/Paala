@@ -112,3 +112,10 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(r["level"], "SEVERE")
         self.assertFalse(any("धुआं" in line for line in action_lines(r)))
         self.assertIn("फायदा नहीं", answer("धुआं कब करना है?", FARMER, r)["text"])
+
+    def test_watch_night_is_not_alarming(self):
+        r = assess(night(7), "mustard", "flowering")  # crop about 2.5 °C, limit 0 °C
+        self.assertEqual(r["level"], "WATCH")
+        text = template_advice(FARMER, r)
+        self.assertNotIn("नुकसान झेल", text)
+        self.assertIn("सीमा 0°C के करीब", text)

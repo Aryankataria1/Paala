@@ -73,10 +73,16 @@ def template_advice(farmer: dict, risk: dict) -> str:
     if risk["level"] == "SAFE":
         return (f"{farmer['name']} जी, आज रात आपकी {of_hi(risk['crop_hi'])} की फसल पर "
                 f"पाले का खतरा नहीं है। न्यूनतम तापमान लगभग {deg(c['air_c'])} रहेगा।")
+    crop = f"आपकी {of_hi(risk['crop_hi'])} की फसल ({risk['stage_hi']})"
+    if risk["level"] == "WATCH":  # close to the limit, not past it: no alarm
+        return (f"{farmer['name']} जी, आज रात {farmer['village']} में {hour_hi(c['time'])} के आसपास "
+                f"फसल के पास तापमान लगभग {deg(c['canopy_c'])} रहेगा। यह {crop} की सीमा "
+                f"{deg(risk['critical_c'])} के करीब है, पर अभी नुकसान की संभावना कम है। "
+                + " ".join(action_lines(risk)))
     lines = [
         f"{farmer['name']} जी, {LEVEL_HI[risk['level']]}! आज रात {farmer['village']} में "
         f"{hour_hi(c['time'])} के आसपास फसल के पास तापमान लगभग {deg(c['canopy_c'])} तक गिर सकता है।",
-        f"आपकी {of_hi(risk['crop_hi'])} की फसल ({risk['stage_hi']}) इस समय पाले से नुकसान झेल सकती है।",
+        f"{crop} इस समय पाले से नुकसान झेल सकती है।",
     ]
     lines += action_lines(risk)
     return " ".join(lines)

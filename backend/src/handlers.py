@@ -337,8 +337,12 @@ def handle_whatsapp_message(m: dict) -> None:
 
 
 # ---------- Telegram: automatic voice alerts and a question bot ----------
-QUICK = [("❄️ कल रात पाला?", "q:कल रात पाला पड़ेगा?"), ("💧 सिंचाई करूं?", "q:क्या आज रात सिंचाई करूं?"),
-         ("🌡️ कितनी ठंड होगी?", "q:आज रात तापमान कितना जाएगा?"), ("🌱 फसल की अवस्था", "q:फसल की अवस्था क्या है?")]
+# Telegram allows at most 64 bytes of button data, and Devanagari takes 3 bytes a letter,
+# so the buttons carry a short code and the question text lives here.
+QUESTIONS = {"frost": "कल रात पाला पड़ेगा?", "water": "क्या आज रात सिंचाई करूं?",
+             "temp": "आज रात तापमान कितना जाएगा?", "stage": "फसल की अवस्था क्या है?"}
+QUICK = [("❄️ कल रात पाला?", "q:frost"), ("💧 सिंचाई करूं?", "q:water"),
+         ("🌡️ कितनी ठंड होगी?", "q:temp"), ("🌱 फसल की अवस्था", "q:stage")]
 
 
 DEMO_BUTTON = [("🌾 डेमो खेत से जुड़ें (रामेश्वर, हिसार)", "link:f003")]
@@ -451,7 +455,8 @@ def handle_telegram(u: dict) -> None:
     question = ""
     if u["kind"] == "button":
         tg.answer_callback(u["callback_id"])
-        question = u["data"][2:] if u["data"].startswith("q:") else ""
+        code = u["data"][2:] if u["data"].startswith("q:") else ""
+        question = QUESTIONS.get(code, code)  # older messages carry the question itself
     elif u["kind"] == "text":
         question = u["text"]
     elif u["kind"] == "voice":

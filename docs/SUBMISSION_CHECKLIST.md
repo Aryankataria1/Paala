@@ -22,7 +22,7 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 | 01 | Idea and impact | Frost damages rabi crops across North India every Dec–Jan; acting by evening (light irrigation, then smoke on SEVERE nights, covers for nurseries) protects the crop. A specific person (a mustard or chickpea farmer), a specific decision, Hindi voice delivery. | 0:00–0:25 |
 | 02 | Built on AWS | EventBridge → Lambda → Polly → S3 → SNS, DynamoDB, API Gateway, Amplify (Bedrock and Transcribe wired in, pending account enablement: don't claim them in the video unless they run). **Must be visible in the video**, not just the writeup. | 1:45–2:35 |
 | 03 | Design and usability | Map dashboard, risk list, overnight chart against the crop's damage limit, Hindi message bubble, Ask Paala chat with suggested questions, mobile layout | 0:25–1:45 |
-| 04 | Execution | One complete flow works end to end: forecast → risk → Hindi advice → voice → alert. Real weather, including a replay of a real frost night. 71 unit tests. | throughout |
+| 04 | Execution | One complete flow works end to end: forecast → risk → Hindi advice → voice → alert. Real weather, including a replay of a real frost night. 73 unit tests. | throughout |
 | 05 | Demo video | Under 3 minutes, YouTube public or unlisted, link checked in a signed-out browser | — |
 
 ## Hard rules
