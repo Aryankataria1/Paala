@@ -139,5 +139,58 @@ class WebhookTests(unittest.TestCase):
         self.fields.update_item.assert_not_called()
 
 
+class TwilioTests(unittest.TestCase):
+    SECRETS = {"provider": "twilio", "twilio_sid": "AC1", "twilio_token": "tok", "twilio_from": "whatsapp:+14155238886"}
+
+    def setUp(self):
+        p = mock.patch.object(wa, "secret", side_effect=lambda k: self.SECRETS.get(k))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_provider_and_configured(self):
+        self.assertEqual(wa.provider(), "twilio")
+        self.assertTrue(wa.configured())
+
+    def test_template_outside_window_is_refused(self):
+        with self.assertRaises(RuntimeError):
+            wa.send_template("+919876543210", ["a"], "listen:f1:1")
+
+    def test_voice_note_is_sent_as_media(self):
+        with mock.patch.object(wa, "twilio_send") as send:
+            wa.send_voice("+919876543210", "https://s3/x.ogg")
+        send.assert_called_once_with("+919876543210", MediaUrl="https://s3/x.ogg")
+
+    def test_inbound_text_and_voice(self):
+        m = wa.twilio_inbound({"From": "whatsapp:+919876543210", "Body": "hi", "MessageSid": "SM1", "NumMedia": "0"})[0]
+        self.assertEqual((m["from"], m["text"], m["type"]), ("919876543210", "hi", "text"))
+        v = wa.twilio_inbound({"From": "whatsapp:+919876543210", "Body": "", "NumMedia": "1",
+                               "MediaUrl0": "https://api.twilio.com/m", "MediaContentType0": "audio/ogg"})[0]
+        self.assertEqual((v["type"], v["media_id"]), ("audio", "https://api.twilio.com/m"))
+        self.assertEqual(wa.twilio_inbound({"From": "whatsapp:+1", "MessageStatus": "delivered"}), [])
+
+    def test_signature(self):
+        import base64
+        url, form = "https://x.example/whatsapp/twilio", {"Body": "hi", "From": "whatsapp:+91"}
+        sig = base64.b64encode(hmac.new(b"tok", (url + "Bodyhi" + "Fromwhatsapp:+91").encode(), hashlib.sha1).digest()).decode()
+        self.assertTrue(wa.twilio_signature_ok(url, form, sig))
+        self.assertFalse(wa.twilio_signature_ok(url, form, "bad"))
+
+    def test_webhook_answers_registered_farmer(self):
+        import urllib.parse
+        form = {"From": "whatsapp:+919876543210", "Body": "hi", "MessageSid": "SM9", "NumMedia": "0"}
+        event = {"rawPath": "/whatsapp/twilio", "requestContext": {"http": {"method": "POST"}, "domainName": "x.example"},
+                 "headers": {}, "body": urllib.parse.urlencode(form)}
+        fields = mock.MagicMock()
+        fields.scan.return_value = {"Items": [FARMER]}
+        with mock.patch.object(wa, "twilio_signature_ok", return_value=True) as sig, \
+                mock.patch.object(handlers, "FIELDS", fields), \
+                mock.patch.object(handlers, "scan_field", return_value=RESULT), \
+                mock.patch.object(handlers, "send_voice_alert") as voice:
+            out = handlers.api(event, None)
+        self.assertEqual(out["statusCode"], 200)
+        self.assertEqual(sig.call_args.args[0], "https://x.example/whatsapp/twilio")
+        self.assertEqual(voice.call_args.args[:3], ("+919876543210", "f1", "सलाह"))
+
+
 if __name__ == "__main__":
     unittest.main()

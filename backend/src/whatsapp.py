@@ -1,4 +1,9 @@
-"""WhatsApp Cloud API (Meta) client for Paala. Stdlib + boto3 (SSM) only.
+"""WhatsApp client for Paala: Meta's WhatsApp Cloud API, or Twilio's WhatsApp API
+(sandbox or a Twilio sender). Stdlib + boto3 (SSM) only.
+
+/paala/whatsapp/provider = "twilio" selects Twilio; otherwise Meta is used.
+Twilio secrets: /paala/whatsapp/twilio_sid, twilio_token (SecureString), twilio_from
+("whatsapp:+14155238886" for the sandbox).
 
 Secrets live in AWS Systems Manager Parameter Store, never in code or env vars:
   /paala/whatsapp/token          SecureString  access token (system user token recommended)
@@ -12,12 +17,14 @@ So: inside the window -> voice note + text; outside -> template with a "सु�
 quick-reply button, and the tap (which opens the window) brings the voice note.
 """
 
+import base64
 import hashlib
 import hmac
 import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import boto3
@@ -47,7 +54,13 @@ def secret(name: str) -> str | None:
     return value
 
 
+def provider() -> str:
+    return "twilio" if (secret("provider") or "").strip().lower() == "twilio" else "meta"
+
+
 def configured() -> bool:
+    if provider() == "twilio":
+        return bool(secret("twilio_sid") and secret("twilio_token") and secret("twilio_from"))
     return bool(PHONE_NUMBER_ID and secret("token"))
 
 
@@ -81,11 +94,15 @@ def send(to: str, message: dict) -> dict:
 
 
 def send_text(to: str, body: str) -> dict:
+    if provider() == "twilio":
+        return twilio_send(to, Body=body[:1500])
     return send(to, {"type": "text", "text": {"body": body[:4000], "preview_url": True}})
 
 
 def send_voice(to: str, link: str) -> dict:
     """OGG/Opus from Polly shows as a voice note. Falls back to a plain audio message."""
+    if provider() == "twilio":
+        return twilio_send(to, MediaUrl=link)
     try:
         return send(to, {"type": "audio", "audio": {"link": link, "voice": True}})
     except RuntimeError as e:
@@ -94,6 +111,9 @@ def send_voice(to: str, link: str) -> dict:
 
 
 def send_template(to: str, params: list[str], button_payload: str) -> dict:
+    if provider() == "twilio":
+        # The Twilio sandbox has no custom templates: outside the 24 h window nothing can be sent.
+        raise RuntimeError("outside WhatsApp's 24-hour window: the farmer must message Paala first (sandbox)")
     return send(to, {"type": "template", "template": {
         "name": TEMPLATE, "language": {"code": TEMPLATE_LANG},
         "components": [
@@ -145,8 +165,63 @@ def statuses(body: dict) -> list[dict]:
 
 def download_media(media_id: str) -> tuple[bytes, str]:
     """A farmer's voice message: look up its URL, then fetch the bytes (both need the token)."""
+    if provider() == "twilio":  # media_id is Twilio's MediaUrl0
+        req = urllib.request.Request(media_id, headers={"Authorization": _twilio_basic()})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read(), r.headers.get("Content-Type", "audio/ogg")
     auth = {"Authorization": f"Bearer {secret('token')}"}
     with urllib.request.urlopen(urllib.request.Request(f"{GRAPH}/{media_id}", headers=auth), timeout=15) as r:
         meta = json.loads(r.read())
     with urllib.request.urlopen(urllib.request.Request(meta["url"], headers=auth), timeout=30) as r:
         return r.read(), meta.get("mime_type", "audio/ogg")
+
+
+# ---------- Twilio ----------
+TWILIO_API = "https://api.twilio.com/2010-04-01"
+
+
+def _twilio_basic() -> str:
+    pair = f"{secret('twilio_sid')}:{secret('twilio_token')}".encode()
+    return "Basic " + base64.b64encode(pair).decode()
+
+
+def twilio_send(to: str, **fields) -> dict:
+    form = {"From": secret("twilio_from"), "To": f"whatsapp:+{wa_number(to)}", **fields}
+    if secret("twilio_status_url"):  # delivery receipts come back to the webhook and are logged
+        form["StatusCallback"] = secret("twilio_status_url")
+    req = urllib.request.Request(
+        f"{TWILIO_API}/Accounts/{secret('twilio_sid')}/Messages.json",
+        data=urllib.parse.urlencode(form).encode(), method="POST",
+        headers={"Authorization": _twilio_basic(), "Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            out = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Twilio API {e.code}: {e.read().decode('utf-8', 'replace')[:400]}") from None
+    print(f"whatsapp sent via twilio ({'media' if 'MediaUrl' in fields else 'text'}): {out.get('sid')} {out.get('status')}")
+    return out
+
+
+def twilio_signature_ok(url: str, form: dict, header: str | None) -> bool:
+    """X-Twilio-Signature: base64(HMAC-SHA1(auth token, url + sorted key/value pairs))."""
+    token = secret("twilio_token")
+    if not token:
+        return False
+    data = url + "".join(k + form[k] for k in sorted(form))
+    expected = base64.b64encode(hmac.new(token.encode(), data.encode("utf-8"),
+                                         hashlib.sha1).digest()).decode()
+    return hmac.compare_digest(expected, header or "")
+
+
+def twilio_inbound(form: dict) -> list[dict]:
+    """A Twilio webhook form -> the same message shape as inbound() gives for Meta."""
+    sender = form.get("From", "")
+    if not sender.startswith("whatsapp:") or "MessageStatus" in form and "Body" not in form:
+        return []
+    msg = {"from": sender.split(":", 1)[1].lstrip("+"), "id": form.get("MessageSid"),
+           "name": form.get("ProfileName"), "type": "text", "text": form.get("Body", "")}
+    if form.get("ButtonPayload"):
+        msg.update(type="button", payload=form["ButtonPayload"])
+    elif int(form.get("NumMedia") or 0) and form.get("MediaContentType0", "").startswith("audio"):
+        msg.update(type="audio", media_id=form.get("MediaUrl0"))
+    return [msg]

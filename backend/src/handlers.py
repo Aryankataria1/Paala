@@ -8,6 +8,7 @@ api           - API Gateway (HTTP API) for the dashboard:
 """
 
 import base64
+import urllib.parse
 import uuid
 
 import json
@@ -324,6 +325,26 @@ def whatsapp_webhook(event, method: str, q: dict):
     return _resp(200, {"ok": True})
 
 
+def twilio_webhook(event):
+    """Twilio posts incoming WhatsApp messages and delivery receipts as a form."""
+    raw = event.get("body") or ""
+    raw = base64.b64decode(raw).decode("utf-8") if event.get("isBase64Encoded") else raw
+    form = {k: v[0] for k, v in urllib.parse.parse_qs(raw, keep_blank_values=True).items()}
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    url = f"https://{event.get('requestContext', {}).get('domainName', '')}{event.get('rawPath', '')}"
+    if not wa.twilio_signature_ok(url, form, headers.get("x-twilio-signature")):
+        print(f"twilio webhook: bad signature for {url}")
+        return {"statusCode": 403, "body": "forbidden"}
+    if form.get("MessageStatus") and not form.get("Body"):
+        print(f"whatsapp status: {json.dumps({k: form.get(k) for k in ('MessageStatus', 'ErrorCode', 'ErrorMessage', 'To')})}")
+    for m in wa.twilio_inbound(form):
+        try:
+            handle_whatsapp_message(m)
+        except Exception as e:
+            print(f"whatsapp message failed: {e}")
+    return {"statusCode": 200, "headers": {"Content-Type": "text/xml"}, "body": "<Response/>"}
+
+
 def whatsapp_send_now(body: dict):
     """Dashboard demo button: run the check for one field and send its WhatsApp alert now."""
     farmer = next((f for f in _from_ddb(FIELDS.scan()["Items"]) if f["farmer_id"] == body.get("farmer_id")), None)
@@ -352,6 +373,8 @@ def api(event, context):
     q = event.get("queryStringParameters") or {}
     if path == "/whatsapp":  # raw body needed for the signature check
         return whatsapp_webhook(event, method, q)
+    if path == "/whatsapp/twilio" and method == "POST":
+        return twilio_webhook(event)
     body = None
     if method == "POST":
         raw = event.get("body") or "{}"

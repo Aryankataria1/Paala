@@ -167,6 +167,7 @@ Resources:
         WhatsAppVerify: {Type: HttpApi, Properties: {Path: /whatsapp, Method: GET, ApiId: !Ref PaalaHttpApi}}
         WhatsAppWebhook: {Type: HttpApi, Properties: {Path: /whatsapp, Method: POST, ApiId: !Ref PaalaHttpApi}}
         WhatsAppSend: {Type: HttpApi, Properties: {Path: /whatsapp/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        TwilioWebhook: {Type: HttpApi, Properties: {Path: /whatsapp/twilio, Method: POST, ApiId: !Ref PaalaHttpApi}}
 
 Outputs:
   WhatsAppWebhookUrl:
