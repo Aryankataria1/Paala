@@ -313,6 +313,9 @@ QUICK = [("❄️ कल रात पाला?", "q:कल रात पाल
          ("🔥 धुआं कब करें?", "q:धुआं कब करना है?"), ("🌱 फसल की अवस्था", "q:फसल की अवस्था क्या है?")]
 
 
+DEMO_BUTTON = [("🌾 डेमो खेत से जुड़ें (हरदेव, श्रीगंगानगर)", "link:f006")]
+
+
 def tg_send_voice_message(chat_id, text: str, title: str = "") -> None:
     """Full text, then the same words as a Polly voice note with the question buttons."""
     tg.send_text(chat_id, (title + "\n\n" if title else "") + text)
@@ -370,8 +373,9 @@ def handle_telegram(u: dict) -> None:
         farmer = _link_chat(u["arg"], chat) if u["arg"] else None
         if farmer is None:
             tg.send_text(chat, "नमस्ते! मैं Paala हूं: पाले की चेतावनी, आपकी फसल के हिसाब से।\n\n"
-                               "अपने खेत से जुड़ने के लिए अपने FPO या कृषि विज्ञान केंद्र से मिला Paala लिंक खोलें।\n"
-                               "डेमो देखना हो तो यह भेजें: /start f006\n\nमदद: किसान कॉल सेंटर 1800-180-1551 (मुफ़्त)")
+                               "अपने खेत से जुड़ने के लिए अपने FPO या कृषि विज्ञान केंद्र से मिला Paala लिंक खोलें, "
+                               "या डेमो खेत से जुड़ने के लिए नीचे बटन दबाएं।\n\nमदद: किसान कॉल सेंटर 1800-180-1551 (मुफ़्त)",
+                         buttons=DEMO_BUTTON)
             return
         tg.send_text(chat, f"नमस्ते {farmer['name']} जी! 🙏 आप Paala से जुड़ गए।\n"
                            f"अब {farmer['village']} के आपके खेत के लिए हर शाम 5 बजे पाले की जानकारी यहीं "
@@ -381,8 +385,11 @@ def handle_telegram(u: dict) -> None:
     else:
         farmer = _farmer_by_chat(chat)
     if farmer is None:
+        if u["kind"] == "button" and u["data"].startswith("link:"):
+            tg.answer_callback(u["callback_id"])
+            return handle_telegram({**u, "kind": "start", "arg": u["data"][5:]})
         tg.send_text(chat, "यह चैट अभी किसी खेत से नहीं जुड़ी है। अपने FPO/KVK से मिला Paala लिंक खोलें, "
-                           "या डेमो के लिए भेजें: /start f006")
+                           "या डेमो खेत से जुड़ने के लिए नीचे बटन दबाएं।", buttons=DEMO_BUTTON)
         return
     tg.send_typing(chat)
     question = ""

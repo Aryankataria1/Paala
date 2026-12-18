@@ -76,10 +76,15 @@ class BotTests(unittest.TestCase):
         self.assertEqual(tg.send_text.call_args_list[0].args, (111, "जवाब"))
         tg.answer_callback.assert_called_once_with("c")
 
-    def test_unlinked_chat_gets_help(self):
+    def test_unlinked_chat_gets_help_with_demo_button(self):
         self.post({"message": {"chat": {"id": 999}, "from": {}, "text": "hello"}})
-        self.assertIn("/start f006", tg.send_text.call_args.args[1])
+        self.assertEqual(tg.send_text.call_args.kwargs["buttons"], handlers.DEMO_BUTTON)
         tg.send_voice.assert_not_called()
+
+    def test_demo_button_links_and_sends_voice(self):
+        self.post({"callback_query": {"id": "c", "data": "link:f2", "from": {}, "message": {"chat": {"id": 999}}}})
+        self.assertEqual(self.fields.update_item.call_args.kwargs["Key"], {"farmer_id": "f2"})
+        tg.send_voice.assert_called_once()
 
     def test_bad_secret_is_rejected(self):
         with mock.patch.object(tg, "secret_ok", return_value=False):
