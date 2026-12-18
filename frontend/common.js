@@ -120,18 +120,49 @@ paalaStatus.then((s) => (useTranscribe = !!s.transcribe));
 const voiceInputAvailable = () => !!Recognition || !!(window.PAALA_AWS_TRANSCRIBE && window.MediaRecorder);
 
 let recorder = null;
-function listen(mic, onText, onStatus = () => {}) {
+// Browser speech recognition (Chrome, Android, Edge), used while Transcribe is unavailable.
+// It shows what it hears as you speak, a second tap stops it, and every failure says why
+// (before, the "end" event wiped the error message, so the mic looked dead).
+let activeRec = null;
+const MIC_ERRORS = {
+  "not-allowed": "माइक की अनुमति नहीं मिली। ब्राउज़र में 🔒 पर क्लिक करके Microphone को Allow करें।",
+  "service-not-allowed": "माइक की अनुमति नहीं मिली। ब्राउज़र में 🔒 पर क्लिक करके Microphone को Allow करें।",
+  "audio-capture": "कोई माइक नहीं मिला। माइक जोड़कर फिर कोशिश करें, या सवाल लिखें।",
+  "no-speech": "कुछ सुनाई नहीं दिया। माइक दबाकर फिर से बोलें।",
+  "network": "इस ब्राउज़र में आवाज़ से पूछना नहीं चल रहा। Google Chrome में खोलें, या सवाल लिखें / ऊपर का सवाल दबाएं।",
+  "language-not-supported": "इस ब्राउज़र में हिंदी आवाज़ पहचान नहीं है। Google Chrome में खोलें, या सवाल लिखें।",
+};
+
+function listen(mic, onText, onStatus = () => {}, onHeard = () => {}) {
   if (useTranscribe && window.MediaRecorder) return recordAndTranscribe(mic, onText, onStatus);
-  if (!Recognition) return onStatus("Voice input is not available in this browser");
+  if (activeRec) { activeRec.stop(); return; }  // second tap: stop and send what was heard
+  if (!Recognition) return onStatus("इस ब्राउज़र में आवाज़ से पूछना नहीं चलता। Google Chrome में खोलें, या सवाल लिखें।");
+  stopSpeaking();  // don't let Paala's own voice be heard as the question
   const rec = new Recognition();
+  activeRec = rec;
   rec.lang = "hi-IN";
-  rec.interimResults = false;
+  rec.interimResults = true;
+  rec.continuous = false;
+  let finalText = "", failed = false;
   mic.classList.add("live");
-  onStatus("सुन रहा हूं… बोलिए");
-  rec.onresult = (e) => onText(e.results[0][0].transcript);
-  rec.onend = () => { mic.classList.remove("live"); onStatus(""); };
-  rec.onerror = (e) => { mic.classList.remove("live"); onStatus(e.error === "not-allowed" ? "Microphone permission was denied" : ""); };
-  rec.start();
+  onStatus("🎙️ सुन रहा हूं… बोलिए (रोकने के लिए माइक फिर दबाएं)");
+  rec.onresult = (e) => {
+    let heard = "";
+    for (const r of e.results) heard += r[0].transcript;
+    if (e.results[e.results.length - 1].isFinal) finalText = heard;
+    onHeard(heard);
+  };
+  rec.onerror = (e) => {
+    failed = e.error !== "aborted";
+    onStatus(MIC_ERRORS[e.error] || `आवाज़ नहीं पहचानी जा सकी (${e.error})। सवाल लिखकर पूछें।`);
+  };
+  rec.onend = () => {
+    activeRec = null;
+    mic.classList.remove("live");
+    if (finalText.trim()) { onStatus(""); onText(finalText.trim()); }
+    else if (!failed) onStatus(MIC_ERRORS["no-speech"]);
+  };
+  try { rec.start(); } catch (e) { activeRec = null; mic.classList.remove("live"); onStatus(`माइक शुरू नहीं हुआ: ${e.message}`); }
 }
 
 async function recordAndTranscribe(mic, onText, onStatus) {
@@ -210,8 +241,8 @@ function mountChat(root, farmerId, getNight) {
 
   form.onsubmit = (e) => { e.preventDefault(); ask(input.value); };
   root.querySelectorAll(".q-chip").forEach((b) => (b.onclick = () => ask(b.textContent)));
-  if (!voiceInputAvailable()) mic.hidden = true;
-  mic.onclick = () => listen(mic, ask, (t) => (status.textContent = t));
+  // The mic stays visible everywhere: where voice input can't work, a tap explains why.
+  mic.onclick = () => listen(mic, ask, (t) => (status.textContent = t), (heard) => (input.value = heard));
   return { ask };
 }
 
