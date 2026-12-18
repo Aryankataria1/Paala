@@ -45,20 +45,25 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    Answers are about **their own field** and are spoken back in Hindi. Other questions go
    to the free Kisan Call Centre (1800-180-1551), one tap away on the page.
 7. **Register once; the stage updates itself.** A farmer-producer organisation (FPO) or KVK
-   officer registers a farmer in under a minute: name, WhatsApp number and email, the
+   officer registers a farmer in under a minute: name, phone number and email, the
    village picked from a searchable dropdown (state, then village, with district), the crop
    and its **sowing date**. Paala never asks for the growth stage again: a crop calendar
    works it out every night from the days since sowing. Chickpea sown on 25 October is
    vegetative on 18 December (frost-damaged below −2 °C) and starts flowering six days later
    (damaged below +2 °C). From that night, Paala warns at a temperature it ignored the day before.
-8. **Alerts on WhatsApp as a voice note, and by email.** At 5 PM Lambda sends each at-risk
-   farmer the alert through the WhatsApp Cloud API: the Hindi text plus a Polly voice note if
-   they messaged Paala in the last 24 hours, otherwise an approved Hindi template whose
-   **सुनें** button brings the voice note with one tap (WhatsApp does not allow audio in
-   templates). Farmers can message the number with a question or a voice note and get a
-   spoken answer about their own field. Meta keys are kept encrypted in AWS Systems Manager
-   Parameter Store. Each farmer's email also gets its own SNS subscription filtered to their
-   `farmer_id`. The public API only shows contacts masked.
+8. **Alerts as a voice note on Telegram, and by email.** The farmer opens their Paala link
+   once and taps Start. Every evening at 5 PM, Lambda sends each connected at-risk farmer the
+   Hindi alert and an Amazon Polly **voice note** through a Telegram bot
+   ([@Paala_frost_bot](https://t.me/Paala_frost_bot)), with one-tap follow-up questions. The
+   farmer can also type or speak a question and gets a spoken answer about their own field.
+   Each farmer's email gets its own SNS subscription filtered to their `farmer_id`. The bot
+   token and webhook secret are kept encrypted in AWS Systems Manager Parameter Store, and the
+   public API never shows contacts or chat IDs.
+   **WhatsApp** is built and connected too (WhatsApp Cloud API: voice note inside the 24-hour
+   window, an approved Hindi template with a **सुनें** button outside it). Paala receives
+   WhatsApp messages and answers them, but Meta delivers business messages only after it
+   verifies the business, which needs a registered-business document. Until then, *Send on
+   WhatsApp* opens WhatsApp with the alert ready to send.
 9. **Dashboard** for the FPO or KVK officer: a topographic or satellite map with every
    field, a list sorted by risk, a season ruler showing each crop's stage, the night's
    temperature curve against the crop's damage limit, the reasons for the risk, the
@@ -81,7 +86,7 @@ logic at work.
 | **Amazon Polly** | Hindi neural voice for alerts and answers |
 | **Amazon Transcribe** | Turns the farmer's spoken Hindi question into text |
 | **Amazon S3** | Stores voice notes and question audio (deleted after 14 days) |
-| **AWS Systems Manager Parameter Store** | Keeps the WhatsApp Cloud API token and webhook secret encrypted |
+| **AWS Systems Manager Parameter Store** | Keeps the Telegram bot token and the WhatsApp Cloud API keys encrypted |
 | **Amazon SNS** | Delivers the alert by email; each farmer's subscription has a filter policy so they only get their own |
 | **Amazon DynamoDB** | Registered fields and alert history (the exact message and voice note each farmer got) |
 | **Amazon API Gateway** | HTTP API for the dashboard and farmer page (`/scan`, `/farmer`, `/ask`, `/contact`, `/share`, `/transcribe`, …) |
@@ -102,9 +107,9 @@ and one scan per evening covers every registered field.
 - Crop damage limits are prototype values from agronomy guidance. They should be checked
   against KVK and ICAR advisories, and the crop-temperature model calibrated with field
   sensors.
-- WhatsApp runs on Meta's free test number, which can reach 5 registered numbers. Real
-  farmers need a verified business number. SMS needs DLT sender registration. Next: an
-  automated voice call (Amazon Connect) for farmers with basic phones.
+- WhatsApp delivery is waiting on Meta's business verification; Telegram is the live voice
+  channel meanwhile. SMS needs DLT sender registration. Next: an automated voice call
+  (Amazon Connect) for farmers with basic phones.
 - The dashboard has no sign-in yet; contacts are masked in the public API. Production would
   put the officer view behind Amazon Cognito.
 - Growth calendars are typical North Indian timings; varieties differ by a week or two.

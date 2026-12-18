@@ -11,7 +11,7 @@ Hindi frost warnings, with a voice note, that reach North Indian farmers by 5 PM
 Paala checks every registered field each evening at 5 PM, estimates how cold the crop itself
 will get overnight, and compares it with the damage limit for that crop at its current growth
 stage, which it works out every night from the sowing date. Farmers at risk get a Hindi alert
-with a voice note (email, or WhatsApp in one tap) saying exactly what to do tonight, and a link
+with a voice note (on Telegram, and by email) saying exactly what to do tonight, and a link
 to their own page where they can ask follow-up questions by voice and see the next five nights.
 It runs serverless on AWS: EventBridge, Lambda, Polly, S3, SNS, DynamoDB, API Gateway and
 Amplify, with Bedrock and Transcribe wired in.
@@ -21,6 +21,7 @@ Amplify, with Bedrock and Transcribe wired in.
 - Live dashboard: https://main.d1atticl6qewds.amplifyapp.com
 - Frost-night demo: https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006
 - Video: _paste the YouTube link_
+- Telegram bot (try it): https://t.me/Paala_frost_bot?start=f006
 - Writeup: https://github.com/Aryankataria1/Paala/blob/main/docs/WRITEUP.md
 
 **Team:** Aryan Kataria (solo)
@@ -40,9 +41,9 @@ their crop, in Hindi, with a voice note, and tells them exactly what to do.
 
 In this demo:
 0:00 The problem: one clear night can destroy a flowering mustard or chickpea crop
-0:20 Register once: village from a list, sowing date, WhatsApp number
+0:20 Register once: village from a list, sowing date, phone number
 0:45 Replay of the real frost night of 11–12 January 2026: why this crop, why tonight
-1:15 The Hindi alert: Amazon Polly voice, email via Amazon SNS, WhatsApp in one tap
+1:15 The Hindi alert: Amazon Polly voice note on Telegram, email via Amazon SNS
 1:40 The farmer's own page: ask by voice about tomorrow night and the crop's stage
 2:10 Built on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Amplify
 

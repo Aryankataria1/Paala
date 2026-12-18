@@ -43,14 +43,16 @@ about 6 days**: "From that night, his frost limit rises by 4 degrees on its own.
 
 ### 1:15–1:40 · The alert reaches the farmer
 **Screen:** the *Next five nights* strip, then the Hindi message. Press **▶ Listen** (Polly
-voice). Click **Send on WhatsApp** (WhatsApp opens with the message ready). Then show the
-**alert email** in Gmail (run `send-demo-alerts.ps1` just before).
+voice). Then cut to your **phone**: in the Paala Telegram bot, the alert arrives as text and a
+**voice note**; play it (click *Send Telegram voice alert* on the dashboard, or send `/demo` to
+the bot, just before). Briefly show the **alert email** too.
 
 > "At 5 PM Hardev gets this in Hindi, in his name: what to do and when, read aloud by
-> Amazon Polly. It arrives by email through Amazon SNS, and the officer can send it on
-> WhatsApp in one tap. Every alert links to Hardev's own page."
+> Amazon Polly. It arrives by email through Amazon SNS, and
+> on his phone as a Telegram voice note. Every alert links to Hardev's own page."
 
-### 1:40–2:10 · The farmer asks back
+### 1:40–2:10 · The farmer asks back (Telegram + the farmer's page)
+**Phone first:** in the bot, tap **❄️ कल रात पाला?**; a spoken answer comes back. Then:
 **Screen:** click *Farmer's page ↗* (or open it on your phone). Show the big status, then
 tap the mic and say *"कल रात पाला पड़ेगा?"* (Will there be frost tomorrow night?). The
 answer appears and is spoken. Then tap *"फसल की अवस्था क्या है?"*.

@@ -79,13 +79,18 @@ the days since sowing. Chickpea sown on 25 Oct is *vegetative* on 18 Dec and tur
 
 - **Email:** each farmer's email gets its own SNS subscription with a filter policy on
   `farmer_id`, so they receive only their own alerts (after confirming once).
-- **WhatsApp, automatically, as a voice note:** at 5 PM Lambda sends the alert through the
-  WhatsApp Cloud API. If the farmer has messaged Paala in the last 24 hours they get the text
-  and a Polly **voice note**; otherwise WhatsApp only allows an approved template, so they get
-  the Hindi alert template with a **सुनें** button, and one tap brings the voice note. Farmers
-  can also message the Paala number with *"नमस्ते"* or any question and get a spoken answer
-  about their own field. Setup: [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md). Until it is
-  set up, *Send on WhatsApp* opens WhatsApp with the message ready to send.
+- **Telegram, automatically, as a voice note (live):** the farmer opens their Paala link
+  (`t.me/Paala_frost_bot?start=<field id>`) once and taps Start. From then on, every evening
+  at 5 PM an at-risk field's farmer gets the Hindi alert as text **and a Polly voice note**,
+  with buttons for the common follow-ups (❄️ कल रात पाला? · 💧 सिंचाई करूं? · 🔥 धुआं कब करें? ·
+  🌱 फसल की अवस्था). They can also type or speak a question and get a spoken answer about their
+  own field. `/demo` replays the 11 Jan 2026 frost night. Try it: **[@Paala_frost_bot](https://t.me/Paala_frost_bot)**.
+- **WhatsApp (built, awaiting Meta business verification):** the same alerts through the
+  WhatsApp Cloud API: the text and voice note inside WhatsApp's 24-hour window, otherwise an
+  approved Hindi template with a **सुनें** button. Paala receives WhatsApp messages and
+  answers them; Meta delivers business messages only after it verifies the business, so for
+  now *Send on WhatsApp* opens WhatsApp with the message ready to send. See
+  [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md).
 - Contacts can be added or changed later from the field's panel. The public API only
   returns them masked (`+91 ••••• •3210`).
 
@@ -171,6 +176,7 @@ frontend/          index.html: officer dashboard (map, risk list, season ruler, 
                    farmer.html: the farmer's Hindi page (risk, voice, 5-night outlook, Ask Paala)
 deploy.ps1         one-command deploy to AWS (SAM + data + Amplify + smoke test)
 send-demo-alerts.ps1  re-run the nightly scan on AWS to send fresh alert emails
+setup-telegram.ps1    one-time Telegram bot setup (token into SSM, webhook)
 setup-whatsapp.ps1    one-time WhatsApp Cloud API setup (keys into SSM, template, redeploy)
 ```
 
