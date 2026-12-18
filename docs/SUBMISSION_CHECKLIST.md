@@ -49,7 +49,7 @@ Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 - [x] Polly voice tested live (S3 link HTTP 200, audio/mpeg)
 - [ ] Bedrock + Transcribe: waiting for AWS to enable them on the new account (site falls back automatically; writeup says so)
 - [x] SNS email subscription confirmed; demo scan sent 5 alert emails
-- [x] Dashboard live on Amplify: https://main.d1atticl6qewds.amplifyapp.com
+- [x] Dashboard live on Amplify: https://main.d1atticl6qewds.amplifyapp.com/index.html
 - [x] Officer sign-in (Cognito): register, edit, remove fields; viewing stays public
 - [ ] Create your officer account: `.\create-officer.ps1 -Email you@example.com`
 - [ ] If the form has a notes field, give judges a demo officer login there (not in the repo)

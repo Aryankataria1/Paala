@@ -83,6 +83,8 @@ window.PAALA_API = "$Api";
 window.PAALA_AWS_TRANSCRIBE = true;
 window.PAALA_COGNITO = { region: "$Region", clientId: "$($outputs["OfficerPoolClientId"])" };
 "@
+python (Join-Path $Root "backend\scripts\fingerprint.py") $site
+if ($LASTEXITCODE -ne 0) { throw "fingerprinting the dashboard files failed" }
 # Pages change with every deploy and are shared as links with ?night=demo&field=…, which the
 # CDN would otherwise keep for a long time: let it keep any file for at most a minute.
 $headers = Join-Path $site "customHttp.yml"   # read by Amplify from the deployed files
@@ -94,6 +96,10 @@ customHeaders:
         value: 'public, max-age=0, s-maxage=60, must-revalidate'
 "@ | Set-Content -Encoding ascii $headers
 Invoke-Aws amplify update-app --app-id $app.appId --custom-headers "file://$headers" | Out-Null
+# "/" goes to /index.html (query string kept), which is never served from an old cache entry.
+$rules = Join-Path $Work "amplify-rules.json"
+'[{"source":"/","target":"/index.html","status":"302"}]' | Set-Content -Encoding ascii $rules
+Invoke-Aws amplify update-app --app-id $app.appId --custom-rules "file://$rules" | Out-Null
 
 $zip = Join-Path $Work "site.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
@@ -137,8 +143,8 @@ $ask = Invoke-RestMethod "$Api/ask" -Method Post -ContentType "application/json;
 Write-Host "  /ask answered by: $($ask.answer.source)$(if ($ask.answer.audio_url) { ' + Polly voice' })"
 
 Step "Done"
-Write-Host "Dashboard : $Site" -ForegroundColor Green
-Write-Host "Frost demo: $Site/?night=demo&field=f003" -ForegroundColor Green
+Write-Host "Dashboard : $Site/index.html" -ForegroundColor Green
+Write-Host "Frost demo: $Site/index.html?night=demo&field=f003" -ForegroundColor Green
 Write-Host "API       : $Api"
 Write-Host "Officers sign in to register or edit fields. Add one with: .\create-officer.ps1 -Email you@example.com" -ForegroundColor Yellow
 if ($AlertEmail) { Write-Host "Check $AlertEmail for the SNS 'Subscription Confirmation' email and click Confirm, then re-run the scan." -ForegroundColor Yellow }

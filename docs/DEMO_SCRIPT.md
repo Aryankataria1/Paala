@@ -10,7 +10,7 @@ them in). Most judges don't speak Hindi, and Polly reading Hindi means nothing t
 without them. Don't say "Bedrock" or "Transcribe" unless they actually run on the account
 by the time you record.
 
-Live site: https://main.d1atticl6qewds.amplifyapp.com
+Live site: https://main.d1atticl6qewds.amplifyapp.com/index.html
 
 ---
 
@@ -103,7 +103,7 @@ in the AWS console, region ap-south-1:
 **Before recording:**
 1. `powershell -ExecutionPolicy Bypass -File .\send-demo-alerts.ps1` so fresh alert emails
    arrive.
-2. Open https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f003 for the replay,
+2. Open https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003 for the replay,
    and https://main.d1atticl6qewds.amplifyapp.com/farmer.html?id=f003&night=demo for the farmer's page.
 3. Allow the microphone in the browser once before recording the voice question.
 4. On your phone, open https://t.me/Paala_frost_bot?start=f003 and tap Start, so the bot is

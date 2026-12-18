@@ -18,8 +18,8 @@ and Amplify, with Bedrock and Transcribe wired in.
 
 **Links:**
 - Repo: https://github.com/Aryankataria1/Paala
-- Live dashboard: https://main.d1atticl6qewds.amplifyapp.com
-- Frost-night demo: https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f003
+- Live dashboard: https://main.d1atticl6qewds.amplifyapp.com/index.html
+- Frost-night demo: https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003
 - Video: _paste the YouTube link_
 - Telegram bot (try it): https://t.me/Paala_frost_bot?start=f003
 - Writeup: https://github.com/Aryankataria1/Paala/blob/main/docs/WRITEUP.md
@@ -47,7 +47,7 @@ In this demo:
 1:40 The farmer's own page: ask by voice about tomorrow night and the crop's stage
 2:10 Built on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Cognito, Amplify
 
-Live: https://main.d1atticl6qewds.amplifyapp.com
+Live: https://main.d1atticl6qewds.amplifyapp.com/index.html
 Code: https://github.com/Aryankataria1/Paala
 
 Built by Aryan Kataria for WeMakeDevs Winter Hacks 2026 (Bharat Builds Tour, with AWS Builder Center).
