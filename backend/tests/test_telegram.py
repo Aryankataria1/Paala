@@ -97,5 +97,44 @@ class BotTests(unittest.TestCase):
         self.assertEqual(handlers.telegram_alert({**FARMER, "tg_chats": []}, RESULT), "not connected")
 
 
+class DailyTests(unittest.TestCase):
+    def setUp(self):
+        for p in [mock.patch.object(tg, "configured", return_value=True), mock.patch.object(tg, "send_text"),
+                  mock.patch.object(tg, "send_voice")]:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_scan(self, level):
+        fields, alerts = mock.MagicMock(), mock.MagicMock()
+        fields.scan.return_value = {"Items": [FARMER]}
+        risk = {**RISK, "level": level, "coldest": {"time": "2026-12-19T06:00", "canopy_c": 7.6}}
+        with mock.patch.object(handlers, "FIELDS", fields), mock.patch.object(handlers, "ALERTS", alerts), \
+                mock.patch.object(handlers, "scan_all", return_value=[{**RESULT, "risk": risk}]), \
+                mock.patch.object(handlers, "deliver", return_value=1) as deliver:
+            return handlers.nightly_scan({}, None), deliver
+
+    def test_safe_night_sends_short_text_only(self):
+        summary, deliver = self.run_scan("SAFE")
+        self.assertEqual(summary["daily_sent"], 1)
+        deliver.assert_not_called()
+        tg.send_voice.assert_not_called()
+        text = tg.send_text.call_args.args[1]
+        self.assertIn("पाले का खतरा नहीं", text)
+        self.assertIn("8°C", text)
+
+    def test_watch_night_says_we_will_check_again(self):
+        self.run_scan("WATCH")
+        self.assertIn("हल्की संभावना", tg.send_text.call_args.args[1])
+
+    def test_frost_night_gets_full_alert_not_daily_line(self):
+        summary, deliver = self.run_scan("SEVERE")
+        deliver.assert_called_once()
+        self.assertEqual(summary["daily_sent"], 0)
+        tg.send_text.assert_not_called()
+
+    def test_unconnected_farmer_gets_nothing(self):
+        self.assertEqual(handlers.telegram_daily({**FARMER, "tg_chats": []}, RESULT), "not connected")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -84,7 +84,9 @@ the days since sowing. Chickpea sown on 25 Oct is *vegetative* on 18 Dec and tur
   at 5 PM an at-risk field's farmer gets the Hindi alert as text **and a Polly voice note**,
   with buttons for the common follow-ups (❄️ कल रात पाला? · 💧 सिंचाई करूं? · 🔥 धुआं कब करें? ·
   🌱 फसल की अवस्था). They can also type or speak a question and get a spoken answer about their
-  own field. `/demo` replays the 11 Jan 2026 frost night. Try it: **[@Paala_frost_bot](https://t.me/Paala_frost_bot)**.
+  own field. On nights without a frost warning they still get one short line at 5 PM
+  (🟢 no frost tonight, with the expected low), so they know Paala is watching.
+  `/demo` replays the 11 Jan 2026 frost night. Try it: **[@Paala_frost_bot](https://t.me/Paala_frost_bot)**.
 - **WhatsApp (built, awaiting Meta business verification):** the same alerts through the
   WhatsApp Cloud API: the text and voice note inside WhatsApp's 24-hour window, otherwise an
   approved Hindi template with a **सुनें** button. Paala receives WhatsApp messages and

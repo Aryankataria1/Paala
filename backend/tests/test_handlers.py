@@ -44,7 +44,7 @@ class HandlerTests(unittest.TestCase):
     def test_nightly_scan_alerts_only_at_risk_fields(self):
         with mock.patch.object(handlers, "scan_all", return_value=[result("f1", "SEVERE"), result("f2", "SAFE")]):
             out = handlers.nightly_scan({"night": "demo"}, None)
-        self.assertEqual(out, {"night": "2026-01-11", "scanned": 2, "alerts_sent": 1, "errors": 0})
+        self.assertEqual(out, {"night": "2026-01-11", "scanned": 2, "alerts_sent": 1, "daily_sent": 0, "errors": 0})
         self.sns.publish.assert_called_once()
         subject = self.sns.publish.call_args.kwargs["Subject"]
         self.assertTrue(subject.isascii())  # SNS subjects must be ASCII

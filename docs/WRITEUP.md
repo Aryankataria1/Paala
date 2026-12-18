@@ -56,6 +56,8 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    Hindi alert and an Amazon Polly **voice note** through a Telegram bot
    ([@Paala_frost_bot](https://t.me/Paala_frost_bot)), with one-tap follow-up questions. The
    farmer can also type or speak a question and gets a spoken answer about their own field.
+   On safe nights every connected farmer still gets one short line at 5 PM (no frost tonight,
+   the expected low), so the channel never goes silent and the voice alert stands out.
    Each farmer's email gets its own SNS subscription filtered to their `farmer_id`. The bot
    token and webhook secret are kept encrypted in AWS Systems Manager Parameter Store, and the
    public API never shows contacts or chat IDs.

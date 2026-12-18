@@ -85,7 +85,7 @@ def nightly_scan(event, context):
     farmers = _from_ddb(FIELDS.scan()["Items"])
     results = scan_all(farmers, night)
     by_id = {f["farmer_id"]: f for f in farmers}
-    sent, errors = 0, 0
+    sent, errors, daily = 0, 0, 0
     for r in results:
         if "error" in r:
             print(f"scan error {r['farmer_id']}: {r['error']}")
@@ -97,8 +97,12 @@ def nightly_scan(event, context):
                  "village": farmer["village"], "crop": farmer["crop"]}
         if risk["level"] in ("SEVERE", "WARNING"):
             sent += deliver(farmer, r, alert)
+        else:
+            alert["telegram"] = telegram_daily(farmer, r)
+            daily += alert["telegram"].startswith("sent")
         ALERTS.put_item(Item=_to_ddb(alert))
-    summary = {"night": night_key, "scanned": len(results), "alerts_sent": sent, "errors": errors}
+    summary = {"night": night_key, "scanned": len(results), "alerts_sent": sent, "daily_sent": daily,
+               "errors": errors}
     print(json.dumps(summary))
     return summary
 
@@ -345,6 +349,34 @@ def telegram_alert(farmer: dict, r: dict) -> str:
         except Exception as e:
             print(f"telegram failed {farmer['farmer_id']} chat {chat}: {e}")
     return f"sent to {sent}" if sent else "failed"
+
+
+def daily_line(farmer: dict, risk: dict) -> str:
+    """The short evening message on nights without a frost warning."""
+    c = risk["coldest"]
+    low = f"फसल के पास सबसे कम लगभग {c['canopy_c']:.0f}°C ({hour_hi(c['time'])})"
+    if risk["level"] == "WATCH":
+        return (f"🟡 {farmer['name']} जी, आज रात {farmer['village']} में पाले की हल्की संभावना है। {low}। "
+                "अभी कुछ करने की ज़रूरत नहीं, पर कल शाम 5 बजे फिर बताएंगे।")
+    return (f"🟢 {farmer['name']} जी, आज रात {farmer['village']} में पाले का खतरा नहीं। {low}। "
+            "कल शाम 5 बजे फिर जांच कर बताएंगे।")
+
+
+def telegram_daily(farmer: dict, r: dict) -> str:
+    """Every connected farmer hears from Paala each evening, even on a safe night (text only)."""
+    chats = farmer.get("tg_chats") or []
+    if not chats:
+        return "not connected"
+    if not tg.configured():
+        return "not configured"
+    sent = 0
+    for chat in chats:
+        try:
+            tg.send_text(chat, daily_line(farmer, r["risk"]), buttons=QUICK)
+            sent += 1
+        except Exception as e:
+            print(f"telegram daily failed {farmer['farmer_id']} chat {chat}: {e}")
+    return f"sent daily to {sent}" if sent else "failed"
 
 
 def _farmer_by_chat(chat_id) -> dict | None:
