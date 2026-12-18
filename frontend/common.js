@@ -19,9 +19,27 @@ const WEEKDAY_HI = ["रवि", "सोम", "मंगल", "बुध", "ग�
 const WEEKDAY_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayOf = (iso) => new Date(iso + "T12:00:00");
 
-async function getJSON(path, opts) {
-  const res = await fetch(`${API}${path}`, opts);
+// ---------- officer session (Amazon Cognito ID token, kept for this browser tab only) ----------
+const officer = {
+  get() {
+    const t = JSON.parse(sessionStorage.getItem("paalaOfficer") || "null");
+    return t && t.exp > Date.now() + 60e3 ? t : null;
+  },
+  set(t) { sessionStorage.setItem("paalaOfficer", JSON.stringify(t)); },
+  clear() { sessionStorage.removeItem("paalaOfficer"); },
+};
+
+async function getJSON(path, opts = {}) {
+  const t = officer.get();
+  const headers = { ...(opts.headers || {}), ...(t ? { Authorization: `Bearer ${t.idToken}` } : {}) };
+  const res = await fetch(`${API}${path}`, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {  // API Gateway refused: not signed in, or the session ended
+    officer.clear();
+    const e = new Error("Please sign in as an officer to do this.");
+    e.needsSignIn = true;
+    throw e;
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }

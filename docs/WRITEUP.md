@@ -47,7 +47,7 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    Answers are about **their own field** and are spoken back in Hindi. Other questions go
    to the free Kisan Call Centre (1800-180-1551), one tap away on the page.
 7. **Register once; the stage updates itself.** A farmer-producer organisation (FPO) or KVK
-   officer registers a farmer in under a minute: name, phone number and email, the
+   officer signs in (Amazon Cognito) and registers a farmer in under a minute: name, phone number and email, the
    village picked from a searchable dropdown (state, then village, with district), the crop
    and its **sowing date**. Paala never asks for the growth stage again: a crop calendar
    works it out every night from the days since sowing. Chickpea sown on 25 October is
@@ -94,7 +94,8 @@ SAFE on the same night. That is the crop-stage logic at work.
 | **AWS Systems Manager Parameter Store** | Keeps the Telegram bot token and the WhatsApp Cloud API keys encrypted |
 | **Amazon SNS** | Delivers the alert by email; each farmer's subscription has a filter policy so they only get their own |
 | **Amazon DynamoDB** | Registered fields and alert history (the exact message and voice note each farmer got) |
-| **Amazon API Gateway** | HTTP API for the dashboard and farmer page (`/scan`, `/farmer`, `/ask`, `/contact`, `/share`, `/transcribe`, …) |
+| **Amazon Cognito** | Officer sign-in. Only FPO/KVK officers can register, edit or remove fields, change contacts and send alerts; accounts are created by an admin |
+| **Amazon API Gateway** | HTTP API for the dashboard and farmer page (`/scan`, `/farmer`, `/ask`, `/contact`, `/share`, `/transcribe`, …); a Cognito JWT authorizer guards every route that changes data |
 | **AWS Amplify** | Hosts the officer dashboard and the farmer's page |
 | **AWS SAM** | The whole stack is one `template.yaml`; `deploy.ps1` deploys it, loads data and publishes the dashboard in one command |
 
@@ -115,8 +116,9 @@ and one scan per evening covers every registered field.
 - WhatsApp delivery is waiting on Meta's business verification; Telegram is the live voice
   channel meanwhile. SMS needs DLT sender registration. Next: an automated voice call
   (Amazon Connect) for farmers with basic phones.
-- The dashboard has no sign-in yet; contacts are masked in the public API. Production would
-  put the officer view behind Amazon Cognito.
+- Viewing is public on purpose (farmers' pages and the bulletin need no login); changing data
+  needs a Cognito officer sign-in. Next: officers scoped to their own FPO/KVK, and an audit log
+  of who changed what.
 - Growth calendars are typical North Indian timings; varieties differ by a week or two.
 - Next: Punjabi and Rajasthani voices, sign-up by missed call, and alerts at village level
   shared through the farmer-producer organisation.

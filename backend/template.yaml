@@ -64,7 +64,39 @@ Resources:
       CorsConfiguration:
         AllowOrigins: ["*"]
         AllowMethods: [GET, POST]
-        AllowHeaders: [content-type]
+        AllowHeaders: [content-type, authorization]
+      # Officer sign-in: API Gateway itself checks the Cognito token on every route marked
+      # "Auth: {Authorizer: Officer}" (anything that changes data or shows a phone number).
+      Auth:
+        Authorizers:
+          Officer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${OfficerPool}"
+              audience: [!Ref OfficerPoolClient]
+
+  # FPO / KVK officers. Accounts are created by an admin (create-officer.ps1), no public sign-up.
+  OfficerPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: paala-officers
+      UsernameAttributes: [email]
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      Policies:
+        PasswordPolicy: {MinimumLength: 10, RequireLowercase: true, RequireNumbers: true,
+                         RequireUppercase: false, RequireSymbols: false}
+
+  OfficerPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref OfficerPool
+      ClientName: paala-dashboard
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      IdTokenValidity: 8
+      AccessTokenValidity: 8
+      TokenValidityUnits: {IdToken: hours, AccessToken: hours}
 
   FieldsTable:
     Type: AWS::DynamoDB::Table
@@ -160,7 +192,7 @@ Resources:
               Condition: {StringEquals: {"kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com"}}
       Events:
         Fields: {Type: HttpApi, Properties: {Path: /fields, Method: GET, ApiId: !Ref PaalaHttpApi}}
-        AddField: {Type: HttpApi, Properties: {Path: /fields, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        AddField: {Type: HttpApi, Properties: {Path: /fields, Method: POST, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
         Alerts: {Type: HttpApi, Properties: {Path: /alerts, Method: GET, ApiId: !Ref PaalaHttpApi}}
         Risk: {Type: HttpApi, Properties: {Path: /risk, Method: GET, ApiId: !Ref PaalaHttpApi}}
         Scan: {Type: HttpApi, Properties: {Path: /scan, Method: GET, ApiId: !Ref PaalaHttpApi}}
@@ -168,16 +200,22 @@ Resources:
         Ask: {Type: HttpApi, Properties: {Path: /ask, Method: POST, ApiId: !Ref PaalaHttpApi}}
         Transcribe: {Type: HttpApi, Properties: {Path: /transcribe, Method: POST, ApiId: !Ref PaalaHttpApi}}
         Status: {Type: HttpApi, Properties: {Path: /status, Method: GET, ApiId: !Ref PaalaHttpApi}}
-        Contact: {Type: HttpApi, Properties: {Path: /contact, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        EditField: {Type: HttpApi, Properties: {Path: /fields/edit, Method: POST, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
+        DeleteField: {Type: HttpApi, Properties: {Path: /fields/delete, Method: POST, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
+        Contact: {Type: HttpApi, Properties: {Path: /contact, Method: POST, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
         Farmer: {Type: HttpApi, Properties: {Path: /farmer, Method: GET, ApiId: !Ref PaalaHttpApi}}
-        Share: {Type: HttpApi, Properties: {Path: /share, Method: GET, ApiId: !Ref PaalaHttpApi}}
+        Share: {Type: HttpApi, Properties: {Path: /share, Method: GET, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
         WhatsAppVerify: {Type: HttpApi, Properties: {Path: /whatsapp, Method: GET, ApiId: !Ref PaalaHttpApi}}
         WhatsAppWebhook: {Type: HttpApi, Properties: {Path: /whatsapp, Method: POST, ApiId: !Ref PaalaHttpApi}}
-        WhatsAppSend: {Type: HttpApi, Properties: {Path: /whatsapp/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        WhatsAppSend: {Type: HttpApi, Properties: {Path: /whatsapp/send, Method: POST, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
         TelegramWebhook: {Type: HttpApi, Properties: {Path: /telegram, Method: POST, ApiId: !Ref PaalaHttpApi}}
-        TelegramSend: {Type: HttpApi, Properties: {Path: /telegram/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        TelegramSend: {Type: HttpApi, Properties: {Path: /telegram/send, Method: POST, ApiId: !Ref PaalaHttpApi, Auth: {Authorizer: Officer}}}
 
 Outputs:
+  OfficerPoolId:
+    Value: !Ref OfficerPool
+  OfficerPoolClientId:
+    Value: !Ref OfficerPoolClient
   WhatsAppWebhookUrl:
     Value: !Sub "https://${PaalaHttpApi}.execute-api.${AWS::Region}.amazonaws.com/whatsapp"
   ApiUrl:

@@ -27,7 +27,8 @@ LOCAL = ROOT / "data" / "local_fields.json"  # fields registered while running l
 def load_fields():
     extra = json.loads(LOCAL.read_text(encoding="utf-8")) if LOCAL.exists() else []
     overridden = {f["farmer_id"] for f in extra}
-    return [f for f in json.loads(SEED.read_text(encoding="utf-8")) if f["farmer_id"] not in overridden] + extra
+    seed = [f for f in json.loads(SEED.read_text(encoding="utf-8")) if f["farmer_id"] not in overridden]
+    return seed + [f for f in extra if not f.get("deleted")]
 
 
 def save_field(field):
@@ -35,6 +36,11 @@ def save_field(field):
     extra = json.loads(LOCAL.read_text(encoding="utf-8")) if LOCAL.exists() else []
     extra = [f for f in extra if f["farmer_id"] != field["farmer_id"]] + [field]
     LOCAL.write_text(json.dumps(extra, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def delete_field(farmer_id):
+    """Locally a deleted field is kept as a marker, so a seed farmer stays deleted too."""
+    save_field({"farmer_id": farmer_id, "deleted": True})
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -58,7 +64,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         except json.JSONDecodeError:
             return self._json(400, {"error": "invalid JSON"})
-        self._json(*route(url.path[4:], {}, load_fields, body, save_field=save_field))
+        self._json(*route(url.path[4:], {}, load_fields, body, save_field=save_field,
+                          delete_field=delete_field))
 
     def _json(self, status, body):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")

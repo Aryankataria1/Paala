@@ -87,7 +87,7 @@
   </g>
   <g>
     <rect class="box" x="193" y="390" width="135" height="78" rx="12" stroke="#E7157B"/>
-    <text class="t" x="260" y="423">API Gateway</text><text class="s" x="260" y="443">HTTP API</text>
+    <text class="t" x="260" y="423">API Gateway</text><text class="s" x="260" y="443">HTTP API · Cognito auth</text>
   </g>
   <g>
     <rect class="box" x="356" y="390" width="135" height="78" rx="12" stroke="#ED7100"/>

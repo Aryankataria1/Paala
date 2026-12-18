@@ -81,6 +81,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tally b { display: block; font: 600 24px/1.1 var(--mono); color: var(--lv); }
 .tally span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 
+.officer-bar { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  margin: 0 26px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
+.officer-bar.signed-in { color: var(--ink); }
+.officer-bar.signed-in #officerText::before { content: "● "; color: var(--SAFE); }
+#signDialog { width: min(420px, 94vw); }
+#signDialog form { display: grid; gap: 12px; }
+#signDialog label { display: grid; gap: 4px; }
+.manage { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; }
+.manage .danger { color: var(--SEVERE); }
 .list-head {
   display: flex; justify-content: space-between; align-items: baseline;
   margin: 18px 26px 6px; padding-bottom: 6px; border-bottom: 1px solid var(--ink);

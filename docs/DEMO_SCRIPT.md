@@ -24,12 +24,14 @@ the rights to, such as Wikimedia Commons with credit), then the Paala masthead.
 > On a clear, calm night the crop itself can be below zero."
 
 ### 0:20–0:45 · Register once
+**Screen:** click *Officer sign-in* (top left) and sign in (Amazon Cognito). Sign in once
+before recording if you want to skip this; the bar then shows *Officer: your email*.
 **Screen:** *+ Register a field*. Type a name and a WhatsApp number. Choose **Punjab**, type
 "Raik" and pick **Raikot, Ludhiana district** from the dropdown (the map jumps there).
 Crop: Mustard. Sowing date: about six weeks ago. Point at the line under it: *"Today:
 flowering (day 46)…"*. Save.
 
-> "An FPO or KVK officer registers a farmer once: name, WhatsApp number, the village from
+> "An FPO or KVK officer signs in, and registers a farmer once: name, WhatsApp number, the village from
 > this list, the crop and the day it was sown. Paala never asks for the growth stage. It
 > works it out every night from the sowing date."
 
@@ -83,6 +85,7 @@ in the AWS console, region ap-south-1:
 4. **S3** bucket, `alerts/…mp3` voice files
 5. **SNS** topic with subscriptions, one with a `farmer_id` filter policy
 6. **Amplify** app with its live URL
+7. **Cognito** user pool `paala-officers` (one officer account)
 
 > "Everything is serverless on AWS. EventBridge triggers Lambda every evening. Lambda scores
 > every field, Polly voices the advice, S3 stores it, SNS delivers it to each farmer, and

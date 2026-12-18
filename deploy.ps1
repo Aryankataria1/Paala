@@ -81,6 +81,7 @@ Copy-Item -Recurse (Join-Path $Root "frontend") $site
 Set-Content -Encoding utf8 (Join-Path $site "config.js") @"
 window.PAALA_API = "$Api";
 window.PAALA_AWS_TRANSCRIBE = true;
+window.PAALA_COGNITO = { region: "$Region", clientId: "$($outputs["OfficerPoolClientId"])" };
 "@
 $zip = Join-Path $Work "site.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
@@ -126,4 +127,5 @@ Step "Done"
 Write-Host "Dashboard : $Site" -ForegroundColor Green
 Write-Host "Frost demo: $Site/?night=demo&field=f003" -ForegroundColor Green
 Write-Host "API       : $Api"
+Write-Host "Officers sign in to register or edit fields. Add one with: .\create-officer.ps1 -Email you@example.com" -ForegroundColor Yellow
 if ($AlertEmail) { Write-Host "Check $AlertEmail for the SNS 'Subscription Confirmation' email and click Confirm, then re-run the scan." -ForegroundColor Yellow }

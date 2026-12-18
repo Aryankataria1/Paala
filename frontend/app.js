@@ -139,6 +139,8 @@ async function select(id, animate = true) {
       <h2><span lang="hi">${esc(f.name)}</span></h2>
       <p class="d-place"><span lang="hi">${esc(f.village)}</span>${f.district ? `, ${esc(f.district)}` : ""}${f.state ? `, ${esc(f.state)}` : ""}
         · <span class="mono">${(+f.lat).toFixed(3)}°N ${(+f.lon).toFixed(3)}°E</span></p>
+      <p class="manage"><button class="link-btn edit-field">Edit field</button>
+        <button class="link-btn danger del-field">Remove field</button></p>
     </header>
 
     <section class="d-sec">
@@ -191,14 +193,16 @@ async function select(id, animate = true) {
     </section>`;
 
   $(".x", d).onclick = closeDetail;
+  $(".edit-field", d).onclick = asOfficer(() => openAdd(f));
+  $(".del-field", d).onclick = () => removeField(f);
   const play = $(".play", d);
   play.onclick = () => speak(r.advice.text, r.audio_url, { btn: play, refresh: async () =>
     (r.audio_url = (await getJSON(`/farmer?id=${encodeURIComponent(f.farmer_id)}&night=${currentNight}`)).audio_url) });
   const waBtn = $(".wa", d);
-  waBtn.onclick = () => sendWhatsApp(f, waBtn);
+  waBtn.onclick = asOfficer(() => sendWhatsApp(f, waBtn));
   paalaStatus.then((st) => { if (st.whatsapp) waBtn.textContent = "Send WhatsApp voice alert"; });
   const tgBtn = $(".tg", d);
-  tgBtn.onclick = () => sendTelegram(f, tgBtn);
+  tgBtn.onclick = asOfficer(() => sendTelegram(f, tgBtn));
   paalaStatus.then((st) => { tgBtn.hidden = !st.telegram || !f.telegram_connected; });
   renderContacts(d, r);
   mountChat($(".chat-root", d), f.farmer_id, night);
@@ -241,7 +245,7 @@ function renderContacts(d, r) {
         <dt>Email</dt><dd>${f.email_masked ? `<span class="mono">${esc(f.email_masked)}</span> <span class="muted small">each alert by email (after they confirm once)</span>` : '<span class="muted">not added</span>'}</dd>
       </dl>
       <button class="link-btn edit">${f.phone_masked || f.email_masked ? "Change contacts" : "+ Add WhatsApp number or email"}</button>`;
-    $(".edit", view).onclick = edit;
+    $(".edit", view).onclick = asOfficer(edit);
     paalaStatus.then((st) => {
       const row = $(".tg-row", view);
       if (!row) return;
@@ -280,7 +284,7 @@ function renderContacts(d, r) {
         if (body.email) view.insertAdjacentHTML("beforeend",
           '<p class="note">AWS has emailed the farmer a one-time "Confirm subscription" link. Alerts start once they click it.</p>');
       } catch (ex) {
-        $(".form-error", form).textContent = ex.message.replace("bad request: ", "");
+        if (!authFailed(ex)) $(".form-error", form).textContent = ex.message.replace("bad request: ", "");
       }
     };
   };
@@ -302,7 +306,7 @@ async function sendWhatsApp(f, btn) {
         ? `Sent to ${f.phone_masked}: Hindi voice note + text.`
         : `Alert sent to ${f.phone_masked}. The voice note plays when they tap “सुनें”.`;
     } catch (e) {
-      out.textContent = `Not sent: ${e.message}`;
+      out.textContent = authFailed(e) ? "" : `Not sent: ${e.message}`;
     } finally { btn.disabled = false; }
     return;
   }
@@ -312,7 +316,7 @@ async function sendWhatsApp(f, btn) {
     if (w) w.location = s.whatsapp_url; else location.href = s.whatsapp_url;
   } catch (e) {
     if (w) w.close();
-    alert(`Could not prepare the WhatsApp message: ${e.message}`);
+    if (!authFailed(e)) alert(`Could not prepare the WhatsApp message: ${e.message}`);
   }
 }
 
@@ -323,7 +327,7 @@ async function sendTelegram(f, btn) {
     const r = await postJSON("/telegram/send", { farmer_id: f.farmer_id, night: currentNight });
     out.textContent = `Telegram: Hindi text + Polly voice note ${r.telegram}.`;
   } catch (e) {
-    out.textContent = `Not sent: ${e.message}${/connected/.test(e.message) ? " (use “Connect on Telegram” below)" : ""}`;
+    out.textContent = authFailed(e) ? "" : `Not sent: ${e.message}${/connected/.test(e.message) ? " (use “Connect on Telegram” below)" : ""}`;
   } finally { btn.disabled = false; }
 }
 
@@ -370,12 +374,26 @@ document.querySelectorAll(".nights button").forEach((b) => (b.onclick = () => {
 
 // ---------- register a field ----------
 let newPin = null, newPlace = null;
+let editing = null;  // the field being edited, or null while registering a new one
 const form = $("#addForm");
 
-async function openAdd() {
+async function openAdd(field = null) {
+  editing = field;
   const c = await loadCrops();
   form.elements.crop.innerHTML = Object.entries(c).map(([k, v]) =>
     `<option value="${k}">${esc(v.name_en)} · ${esc(v.name_hi)}</option>`).join("");
+  $("#addTitle").textContent = field ? "Edit field" : "Register a field";
+  $("#addSave").textContent = field ? "Save changes" : "Save and check tonight";
+  $("#contactRow").hidden = !!field;  // contacts are changed in the field's own panel
+  if (field) {
+    const els = form.elements;
+    els.name.value = field.name;
+    els.village.value = field.village;
+    if (field.state) els.state.value = field.state;
+    els.crop.value = field.crop;
+    els.sowing_date.value = field.sowing_date || "";
+    setLocation(L.latLng(+field.lat, +field.lon), { district: field.district || "", state: field.state || "" });
+  }
   const iso = (d) => d.toISOString().slice(0, 10);
   form.elements.sowing_date.max = iso(today);
   form.elements.sowing_date.min = iso(new Date(today.getTime() - 300 * 864e5));
@@ -408,6 +426,7 @@ function setLocation(latlng, label) {
 
 function closeAdd() {
   $("#addDialog").close();
+  if (editing) { form.reset(); editing = null; }
   if (newPin) { newPin.remove(); newPin = null; }
   newPlace = null;
   $("#locText").textContent = "No location yet.";
@@ -415,7 +434,7 @@ function closeAdd() {
   hideCombo();
 }
 
-$("#addBtn").onclick = openAdd;
+$("#addBtn").onclick = asOfficer(() => openAdd());
 $("#addCancel").onclick = $("#addCancelX").onclick = closeAdd;
 $("#useLoc").onclick = () => navigator.geolocation.getCurrentPosition(
   (p) => { const ll = L.latLng(p.coords.latitude, p.coords.longitude); setLocation(ll); map.setView(ll, 12); },
@@ -505,21 +524,116 @@ form.onsubmit = async (e) => {
   $("#addSave").disabled = true;
   try {
     const els = form.elements;
-    const data = await postJSON("/fields", {
+    const details = {
       name: els.name.value, village: els.village.value, crop: els.crop.value,
-      sowing_date: els.sowing_date.value, phone: els.phone.value, email: els.email.value,
-      lat: newPlace.lat, lon: newPlace.lon, district: newPlace.district, state: newPlace.state || els.state.value,
-    });
+      sowing_date: els.sowing_date.value,
+      lat: newPlace.lat, lon: newPlace.lon, district: newPlace.district,
+      // a re-picked village brings its own state; otherwise keep what the field had
+      state: newPlace.state || (editing ? editing.state : els.state.value),
+    };
+    const data = editing
+      ? await postJSON("/fields/edit", { ...details, farmer_id: editing.farmer_id })
+      : await postJSON("/fields", { ...details, phone: els.phone.value, email: els.email.value });
     form.reset();
     closeAdd();
     await load(currentNight);
     select(data.farmer_id);
   } catch (ex) {
-    err.textContent = `Could not save: ${ex.message.replace("bad request: ", "")}`;
+    if (!authFailed(ex)) err.textContent = `Could not save: ${ex.message.replace("bad request: ", "")}`;
   } finally {
     $("#addSave").disabled = false;
   }
 };
+
+// ---------- remove a field ----------
+const removeField = asOfficer(async (f) => {
+  if (!confirm(`Remove ${f.name}'s field (${f.village}) from Paala?\n\nIts evening alerts stop. This cannot be undone.`)) return;
+  try {
+    await postJSON("/fields/delete", { farmer_id: f.farmer_id });
+    closeDetail();
+    await load(currentNight);
+  } catch (e) {
+    if (!authFailed(e)) alert(`Could not remove the field: ${e.message}`);
+  }
+});
+
+// ---------- officer sign-in (Amazon Cognito) ----------
+// Viewing is open to everyone. Changing data needs an officer: API Gateway checks the
+// Cognito token itself, so these checks in the page are only for a friendly flow.
+const COGNITO = window.PAALA_COGNITO;  // not set locally, where no sign-in is needed
+let afterSignIn = null;
+
+function isOfficer() { return !COGNITO || !!officer.get(); }
+
+// Run `action` now if an officer is signed in, otherwise right after they sign in.
+function asOfficer(action) {
+  return (...args) => (isOfficer() ? action(...args) : askSignIn(() => action(...args)));
+}
+
+function askSignIn(then = null, why = "") {
+  afterSignIn = then;
+  $("#signError").textContent = why;
+  $("#signDialog").showModal();
+  $("#signForm").email.focus();
+}
+
+// The API said 401 (session over): ask again. Returns true when it handled the error.
+function authFailed(e) {
+  if (!e || !e.needsSignIn) return false;
+  paintOfficer();
+  askSignIn(null, "Your session has ended. Please sign in again, then repeat the action.");
+  return true;
+}
+
+function paintOfficer() {
+  const bar = $("#officerBar");
+  if (!COGNITO) { bar.hidden = true; return; }
+  const t = officer.get();
+  bar.classList.toggle("signed-in", !!t);
+  $("#officerText").textContent = t ? `Officer: ${t.email}` : "Viewing as guest · officers sign in to register or change fields";
+  $("#officerBtn").textContent = t ? "Sign out" : "Officer sign-in";
+}
+
+$("#officerBtn").onclick = () => {
+  if (officer.get()) { officer.clear(); paintOfficer(); } else askSignIn();
+};
+$("#signCancel").onclick = $("#signCancelX").onclick = () => { afterSignIn = null; $("#signDialog").close(); };
+
+$("#signForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $("#signError");
+  $("#signSave").disabled = true;
+  err.textContent = "";
+  try {
+    const res = await fetch(`https://cognito-idp.${COGNITO.region}.amazonaws.com/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-amz-json-1.1",
+                 "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth" },
+      body: JSON.stringify({ AuthFlow: "USER_PASSWORD_AUTH", ClientId: COGNITO.clientId,
+                             AuthParameters: { USERNAME: f.email.value.trim(), PASSWORD: f.password.value } }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(/NotAuthorized|UserNotFound/.test(data.__type || "")
+        ? "Email or password is not right." : (data.message || "Sign-in failed. Please try again."));
+    }
+    if (!data.AuthenticationResult) throw new Error("This account needs a new password. Ask the admin to run create-officer.ps1 again.");
+    const { IdToken, ExpiresIn } = data.AuthenticationResult;
+    const claims = JSON.parse(atob(IdToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    officer.set({ idToken: IdToken, exp: Date.now() + ExpiresIn * 1000, email: claims.email });
+    f.reset();
+    $("#signDialog").close();
+    paintOfficer();
+    const next = afterSignIn;
+    afterSignIn = null;
+    if (next) next();
+  } catch (ex) {
+    err.textContent = ex.message;
+  } finally {
+    $("#signSave").disabled = false;
+  }
+};
+paintOfficer();
 
 // Deep links for demos: ?night=demo&field=f003&ask=कल रात पाला पड़ेगा?
 (async () => {

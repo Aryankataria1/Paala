@@ -39,5 +39,47 @@ class RegisterFieldTests(unittest.TestCase):
         self.assertEqual((status, body), (200, [GOOD]))
 
 
+class EditDeleteFieldTests(unittest.TestCase):
+    STORED = {"farmer_id": "f1", "name": "राम", "village": "हिसार", "lat": 29.15, "lon": 75.72,
+              "crop": "mustard", "sowing_date": "2026-11-01", "phone": "+919876543210",
+              "tg_chats": ["111"], "lang": "hi"}
+
+    def setUp(self):
+        self.saved, self.deleted = [], []
+
+    def post(self, path, body):
+        return route(path, {}, lambda: [dict(self.STORED)], body,
+                     save_field=self.saved.append, delete_field=self.deleted.append)
+
+    def test_edit_changes_details_and_keeps_contacts_and_chats(self):
+        status, out = self.post("/fields/edit", {"farmer_id": "f1", "name": "रामेश्वर", "village": "हिसार",
+                                                 "lat": 29.2, "lon": 75.7, "crop": "wheat",
+                                                 "sowing_date": "2026-11-20"})
+        self.assertEqual(status, 200)
+        saved = self.saved[0]
+        self.assertEqual((saved["name"], saved["crop"], saved["sowing_date"]), ("रामेश्वर", "wheat", "2026-11-20"))
+        self.assertEqual((saved["phone"], saved["tg_chats"], saved["farmer_id"]), ("+919876543210", ["111"], "f1"))
+        self.assertNotIn("phone", out)  # the reply is masked like every public view
+
+    def test_edit_is_validated(self):
+        status, _ = self.post("/fields/edit", {"farmer_id": "f1", "name": "x", "village": "y",
+                                               "lat": 51.5, "lon": 0, "crop": "wheat", "sowing_date": "2026-11-20"})
+        self.assertEqual(status, 400)
+        self.assertEqual(self.saved, [])
+
+    def test_delete_removes_the_field(self):
+        self.assertEqual(self.post("/fields/delete", {"farmer_id": "f1"}), (200, {"deleted": "f1"}))
+        self.assertEqual(self.deleted, ["f1"])
+
+    def test_unknown_field_is_404(self):
+        self.assertEqual(self.post("/fields/delete", {"farmer_id": "nope"})[0], 404)
+        self.assertEqual(self.deleted, [])
+
+    def test_registration_without_sowing_date_says_so(self):
+        status, out = route("/fields", {}, lambda: [], {**GOOD, "stage": None, "sowing_date": None},
+                            save_field=lambda f: None)
+        self.assertEqual((status, out["error"]), (400, "bad request: sowing date is required"))
+
+
 if __name__ == "__main__":
     unittest.main()

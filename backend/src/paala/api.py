@@ -8,7 +8,13 @@ GET  /risk?lat=&lon=&crop=&stage=[&night=]  one-off check for any location
 GET  /crops                           supported crops, stages and growth calendar
 POST /ask {farmer_id, question, night?}     answer a farmer's question in Hindi
 POST /fields {name, village, lat, lon, crop, sowing_date, phone?, email?}   register a field
+POST /fields/edit {farmer_id, name, village, lat, lon, crop, sowing_date, ...}   change a field
+POST /fields/delete {farmer_id}       remove a field (its alerts stop)
 POST /contact {farmer_id, phone?, email?}   add or change a farmer's alert contacts
+
+Deployed, every route that changes data or reveals a phone number (POST /fields*, /contact,
+/share, the send buttons) needs an officer signed in with Amazon Cognito; API Gateway checks
+the token before this code runs (template.yaml). Reading stays public.
 """
 
 import re
@@ -68,8 +74,8 @@ def public(farmer: dict) -> dict:
     return f
 
 
-def new_field(body: dict) -> dict:
-    """Validate a registration and return the field record to store."""
+def field_details(body: dict) -> dict:
+    """Validate a field's name, place, crop and sowing date (used to register and to edit)."""
     name = str(body.get("name", "")).strip()
     village = str(body.get("village", "")).strip()
     if not (1 <= len(name) <= 40 and 1 <= len(village) <= 60):
@@ -77,27 +83,42 @@ def new_field(body: dict) -> dict:
     lat, lon = round(float(body["lat"]), 4), round(float(body["lon"]), 4)
     if not (6 <= lat <= 37.5 and 68 <= lon <= 97.5):
         raise ValueError("location must be in India")
-    crop = body["crop"]
+    crop = body.get("crop")
     if crop not in CALENDAR:
         raise ValueError(f"unknown crop: {crop}")
-    field = {"farmer_id": "f" + uuid.uuid4().hex[:8], "name": name, "village": village,
-             "lat": lat, "lon": lon, "crop": crop, "lang": "hi"}
+    out = {"name": name, "village": village, "lat": lat, "lon": lon, "crop": crop}
     if body.get("sowing_date"):
         sowing = date.fromisoformat(str(body["sowing_date"]))
         if not (date.today() - timedelta(days=300) <= sowing <= date.today()):
             raise ValueError("sowing date must be within the last 300 days")
-        field["sowing_date"] = sowing.isoformat()
-    else:
+        out["sowing_date"] = sowing.isoformat()
+    elif body.get("stage"):
         get_stage(crop, body["stage"])  # legacy: a fixed stage
-        field["stage"] = body["stage"]
+        out["stage"] = body["stage"]
+    else:
+        raise ValueError("sowing date is required")
+    for key in ("district", "state"):
+        if body.get(key):
+            out[key] = str(body[key]).strip()[:60]
+    return out
+
+
+def new_field(body: dict) -> dict:
+    """Validate a registration and return the field record to store."""
+    field = {"farmer_id": "f" + uuid.uuid4().hex[:8], "lang": "hi", **field_details(body)}
     for key, clean in (("phone", clean_phone), ("email", clean_email)):
         value = clean(body.get(key))
         if value:
             field[key] = value
-    for key in ("district", "state"):
-        if body.get(key):
-            field[key] = str(body[key]).strip()[:60]
     return field
+
+
+def edited_field(farmer: dict, body: dict) -> dict:
+    """The stored field with new details; contacts, Telegram chats and the id are kept."""
+    details = field_details(body)
+    kept = {k: v for k, v in farmer.items()
+            if k not in ("name", "village", "lat", "lon", "crop", "sowing_date", "stage", "district", "state")}
+    return {**kept, **details}
 
 
 def share_text(r: dict, site_url: str = "", night: date | None = None) -> str:
@@ -118,7 +139,8 @@ def _find(load_fields, farmer_id):
 
 
 def route(path: str, q: dict, load_fields, body: dict | None = None,
-          save_field=None, on_email=None, decorate=None, site_url: str = "") -> tuple[int, object]:
+          save_field=None, on_email=None, decorate=None, site_url: str = "",
+          delete_field=None) -> tuple[int, object]:
     """`decorate(results, night)` lets the Lambda attach the alert actually sent (and its voice)."""
     decorate = decorate or (lambda results, night: None)
     try:
@@ -130,6 +152,18 @@ def route(path: str, q: dict, load_fields, body: dict | None = None,
             if field.get("email") and on_email:
                 on_email(field)
             return 201, public(field)
+        if path in ("/fields/edit", "/fields/delete"):
+            if body is None or save_field is None or delete_field is None:
+                return 405, {"error": "use POST"}
+            farmer = _find(load_fields, body.get("farmer_id"))
+            if farmer is None:
+                return 404, {"error": "unknown farmer"}
+            if path == "/fields/delete":
+                delete_field(farmer["farmer_id"])
+                return 200, {"deleted": farmer["farmer_id"]}
+            updated = edited_field(farmer, body)
+            save_field(updated)
+            return 200, public(updated)
         if path == "/contact":
             if body is None or save_field is None:
                 return 405, {"error": "use POST"}

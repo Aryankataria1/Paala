@@ -32,7 +32,8 @@ voice message** saying what to do and when.
 | S3 | Voice notes (14-day lifecycle) |
 | SNS | Alert delivery |
 | DynamoDB | Registered fields, alert history |
-| API Gateway (HTTP API) | `/scan`, `/fields`, `/alerts`, `/risk`, `/ask`, `/transcribe` |
+| Cognito | Officer sign-in: only FPO/KVK officers can register, edit or remove fields, change contacts and send alerts |
+| API Gateway (HTTP API) | `/scan`, `/fields`, `/alerts`, `/risk`, `/ask`, `/transcribe`; a Cognito JWT authorizer guards every route that changes data |
 | Amplify | Hosts the dashboard |
 
 ### The frost model
@@ -65,7 +66,7 @@ values. They should be checked against KVK / ICAR advisories before real use.
 
 ### Register a field once: the stage takes care of itself
 
-An FPO or KVK officer clicks **Register a field** and enters:
+An FPO or KVK officer signs in (**Officer sign-in**, Amazon Cognito), clicks **Register a field** and enters:
 - the farmer's name, **WhatsApp number** and (optionally) **email**
 - the **village**: choose the state, start typing, and pick it from the dropdown
   (GeoNames villages via Open-Meteo's place search, with district shown). *Pick on map*
@@ -97,8 +98,21 @@ the days since sowing. Chickpea sown on 25 Oct is *vegetative* on 18 Dec and tur
   switched off on the live demo (`deploy.ps1 -WhatsApp` turns it on) and for
   now *Send on WhatsApp* opens WhatsApp with the message ready to send. See
   [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md).
-- Contacts can be added or changed later from the field's panel. The public API only
-  returns them masked (`+91 ••••• •3210`).
+- Contacts can be added or changed later from the field's panel, and the field itself can be
+  edited (name, village, crop, sowing date) or removed. The public API only returns contacts
+  masked (`+91 ••••• •3210`).
+
+### Who can change what
+
+Anyone with the link can view the bulletin, replay the frost night, open a farmer's page and
+ask Paala. Everything that changes data or reveals a phone number (registering, editing or
+removing a field, changing contacts, sending an alert) needs an **officer sign-in**. API
+Gateway checks the Amazon Cognito token itself before the Lambda runs, so the rule holds
+even for someone calling the API directly. Officer accounts are created by an admin only:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\create-officer.ps1 -Email officer@example.com
+```
 
 ### Follow-up questions: the farmer's own page
 
@@ -184,13 +198,14 @@ deploy.ps1         one-command deploy to AWS (SAM + data + Amplify + smoke test)
 send-demo-alerts.ps1  re-run the nightly scan on AWS to send fresh alert emails
 setup-telegram.ps1    one-time Telegram bot setup (token into SSM, webhook)
 setup-whatsapp.ps1    one-time WhatsApp Cloud API setup (keys into SSM, template, redeploy)
+create-officer.ps1    add an FPO/KVK officer account (Amazon Cognito)
 ```
 
 ## Roadmap
 
 - A verified WhatsApp Business number (beyond Meta's 5-recipient test number), and IVR calls
   for basic phones
-- Officer sign-in (Amazon Cognito) so contacts are visible only to the farmer's FPO/KVK
+- Officers scoped to their own FPO/KVK (today any officer can manage every field)
 - Punjabi and Rajasthani voices
 - Calibrate the canopy model against field sensor data
 

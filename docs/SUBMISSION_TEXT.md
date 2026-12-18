@@ -13,8 +13,8 @@ will get overnight, and compares it with the damage limit for that crop at its c
 stage, which it works out every night from the sowing date. Farmers at risk get a Hindi alert
 with a voice note (on Telegram, and by email) saying exactly what to do tonight, and a link
 to their own page where they can ask follow-up questions by voice and see the next five nights.
-It runs serverless on AWS: EventBridge, Lambda, Polly, S3, SNS, DynamoDB, API Gateway and
-Amplify, with Bedrock and Transcribe wired in.
+It runs serverless on AWS: EventBridge, Lambda, Polly, S3, SNS, DynamoDB, API Gateway, Cognito
+and Amplify, with Bedrock and Transcribe wired in.
 
 **Links:**
 - Repo: https://github.com/Aryankataria1/Paala
@@ -45,7 +45,7 @@ In this demo:
 0:45 Replay of the real frost night of 11–12 January 2026: why this crop, why tonight
 1:15 The Hindi alert: Amazon Polly voice note on Telegram, email via Amazon SNS
 1:40 The farmer's own page: ask by voice about tomorrow night and the crop's stage
-2:10 Built on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Amplify
+2:10 Built on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Cognito, Amplify
 
 Live: https://main.d1atticl6qewds.amplifyapp.com
 Code: https://github.com/Aryankataria1/Paala

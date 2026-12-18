@@ -596,7 +596,8 @@ def api(event, context):
 
     status, out = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]), body,
                         save_field=lambda f: FIELDS.put_item(Item=_to_ddb(f)),
-                        on_email=subscribe_email, decorate=_safe_attach, site_url=SITE_URL)
+                        on_email=subscribe_email, decorate=_safe_attach, site_url=SITE_URL,
+                        delete_field=lambda fid: FIELDS.delete_item(Key={"farmer_id": fid}))
     if path == "/ask" and status == 200:
         try:
             out["answer"]["audio_url"] = presign(voice(out["answer"]["text"], f"answers/{uuid.uuid4().hex}.mp3"))

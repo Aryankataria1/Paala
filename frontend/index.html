@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&family=Tiro+Devanagari+Hindi&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <aside class="panel">
@@ -20,6 +20,11 @@
       <h1><span class="hi-display">पाला</span> Paala</h1>
       <p class="mast-sub">Checks every registered field at 5 PM and warns the farmer, in Hindi, before the frost.</p>
     </header>
+
+    <div class="officer-bar" id="officerBar">
+      <span id="officerText">Viewing as guest · officers sign in to register or change fields</span>
+      <button class="link-btn" id="officerBtn">Officer sign-in</button>
+    </div>
 
     <nav class="nights" role="tablist" aria-label="Which night">
       <button role="tab" data-night="tonight" aria-selected="true">Tonight<small id="tonightDate"></small></button>
@@ -63,7 +68,7 @@
       <fieldset>
         <legend>Farmer</legend>
         <label>Name <input name="name" lang="hi" required maxlength="40" placeholder="गुरप्रीत सिंह"></label>
-        <div class="row">
+        <div class="row" id="contactRow">
           <label>WhatsApp number <input name="phone" inputmode="tel" maxlength="16" placeholder="98765 43210"></label>
           <label><span>Email <span class="opt">optional</span></span><input name="email" type="email" maxlength="120" placeholder="name@gmail.com"></label>
         </div>
@@ -109,9 +114,28 @@
     </form>
   </dialog>
 
+  <dialog id="signDialog" aria-labelledby="signTitle">
+    <form id="signForm">
+      <header class="sheet-head">
+        <h2 id="signTitle">Officer sign-in</h2>
+        <button type="button" class="x" id="signCancelX" aria-label="Close">×</button>
+      </header>
+      <p class="hint" id="signHint">Registering, editing or removing fields, changing contacts and sending alerts
+        is for FPO and KVK officers. Anyone can view the bulletin and the farmers' pages.</p>
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" id="signError" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="signCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="signSave">Sign in</button>
+      </div>
+      <p class="hint small">Secured by Amazon Cognito.</p>
+    </form>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="config.js?v=5"></script>
-  <script src="common.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="config.js?v=6"></script>
+  <script src="common.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
