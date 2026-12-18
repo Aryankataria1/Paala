@@ -58,7 +58,9 @@ def mask_email(e: str) -> str:
 
 def public(farmer: dict) -> dict:
     """A field as shown on the public dashboard: contacts masked."""
-    f = {k: v for k, v in farmer.items() if k not in ("phone", "email")}
+    f = {k: v for k, v in farmer.items() if k not in ("phone", "email", "tg_chats", "wa_last_in", "wa_last_msg")}
+    if farmer.get("tg_chats"):
+        f["telegram_connected"] = len(farmer["tg_chats"])
     if farmer.get("phone"):
         f["phone_masked"] = mask_phone(farmer["phone"])
     if farmer.get("email"):

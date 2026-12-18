@@ -111,7 +111,9 @@ Resources:
               Resource: "*"
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/whatsapp/*"
+              Resource:
+                - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/whatsapp/*"
+                - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/telegram/*"
             - Effect: Allow
               Action: kms:Decrypt
               Resource: "*"
@@ -146,7 +148,9 @@ Resources:
               Resource: !Ref AlertTopic
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/whatsapp/*"
+              Resource:
+                - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/whatsapp/*"
+                - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/paala/telegram/*"
             - Effect: Allow
               Action: kms:Decrypt
               Resource: "*"
@@ -168,6 +172,8 @@ Resources:
         WhatsAppWebhook: {Type: HttpApi, Properties: {Path: /whatsapp, Method: POST, ApiId: !Ref PaalaHttpApi}}
         WhatsAppSend: {Type: HttpApi, Properties: {Path: /whatsapp/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
         TwilioWebhook: {Type: HttpApi, Properties: {Path: /whatsapp/twilio, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        TelegramWebhook: {Type: HttpApi, Properties: {Path: /telegram, Method: POST, ApiId: !Ref PaalaHttpApi}}
+        TelegramSend: {Type: HttpApi, Properties: {Path: /telegram/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
 
 Outputs:
   WhatsAppWebhookUrl:

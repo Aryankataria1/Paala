@@ -21,6 +21,12 @@ async function main() {
   try {
     const r = await getJSON(`/farmer?id=${encodeURIComponent(farmerId)}&night=${nightParam}`);
     render(r);
+    paalaStatus.then((st) => {
+      if (!st.telegram) return;
+      const a = $("#fTg");
+      a.href = `https://t.me/${encodeURIComponent(st.telegram)}?start=${encodeURIComponent(farmerId)}`;
+      a.hidden = false;
+    });
   } catch (e) {
     body.innerHTML = `<p class="f-loading">अभी जानकारी नहीं मिल पाई (${esc(e.message)})। थोड़ी देर बाद फिर खोलें।</p>`;
   }

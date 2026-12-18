@@ -45,4 +45,7 @@ body.farmer {
 .f-call { display: grid; gap: 2px; padding: 14px 16px; background: var(--SAFE); color: #fff; text-decoration: none; font: 600 17px var(--deva); }
 .f-call b { font-size: 24px; letter-spacing: .02em; }
 .f-call small { font: 13px var(--deva); opacity: .9; }
+.f-tg { display: grid; gap: 2px; margin-bottom: 10px; padding: 14px 16px; background: #2a6f97; color: #fff; text-decoration: none; font: 600 17px var(--deva); }
+.f-tg[hidden] { display: none; }
+.f-tg small { font: 13px var(--deva); opacity: .9; }
 .f-credit { margin: 12px 0 0; text-align: center; font: 12px var(--deva); color: var(--ink-3); }

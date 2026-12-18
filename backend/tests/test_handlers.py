@@ -93,6 +93,10 @@ if __name__ == "__main__":
 class StatusTests(unittest.TestCase):
     def setUp(self):
         handlers._status_cache.update(at=0.0, value=None)
+        for p in (mock.patch.object(handlers.tg, "configured", return_value=False),
+                  mock.patch.object(handlers.wa, "configured", return_value=False)):
+            p.start()
+            self.addCleanup(p.stop)
 
     def _get_status(self):
         resp = handlers.api({"rawPath": "/status",
@@ -103,12 +107,12 @@ class StatusTests(unittest.TestCase):
         fake = mock.MagicMock()
         fake.list_transcription_jobs.side_effect = Exception("SubscriptionRequired")
         with mock.patch.object(handlers, "transcribe", fake):
-            self.assertEqual(self._get_status(), (200, {"transcribe": False, "whatsapp": False}))
+            self.assertEqual(self._get_status(), (200, {"transcribe": False, "whatsapp": False, "telegram": None}))
 
     def test_status_is_cached(self):
         fake = mock.MagicMock()
         with mock.patch.object(handlers, "transcribe", fake):
-            self.assertEqual(self._get_status()[1], {"transcribe": True, "whatsapp": False})
+            self.assertEqual(self._get_status()[1], {"transcribe": True, "whatsapp": False, "telegram": None})
             self._get_status()
         self.assertEqual(fake.list_transcription_jobs.call_count, 1)
 

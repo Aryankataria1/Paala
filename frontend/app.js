@@ -164,6 +164,7 @@ async function select(id, animate = true) {
       <div class="btns">
         <button class="btn primary play">▶ Listen <span lang="hi">सुनें</span></button>
         <button class="btn wa">Send on WhatsApp</button>
+        <button class="btn tg" hidden>Send Telegram voice alert</button>
         <a class="btn ghost" href="farmer.html?id=${encodeURIComponent(f.farmer_id)}${currentNight === "demo" ? "&night=demo" : ""}" target="_blank" rel="noopener">Farmer's page ↗</a>
       </div>
       <p class="wa-status muted" aria-live="polite"></p>
@@ -185,6 +186,9 @@ async function select(id, animate = true) {
   const waBtn = $(".wa", d);
   waBtn.onclick = () => sendWhatsApp(f, waBtn);
   paalaStatus.then((st) => { if (st.whatsapp) waBtn.textContent = "Send WhatsApp voice alert"; });
+  const tgBtn = $(".tg", d);
+  tgBtn.onclick = () => sendTelegram(f, tgBtn);
+  paalaStatus.then((st) => { tgBtn.hidden = !st.telegram; });
   renderContacts(d, r);
   mountChat($(".chat-root", d), f.farmer_id, night);
   d.scrollTop = 0;
@@ -222,10 +226,25 @@ function renderContacts(d, r) {
     view.innerHTML = `
       <dl class="contact-list">
         <dt>WhatsApp</dt><dd>${f.phone_masked ? `<span class="mono">${esc(f.phone_masked)}</span>` : '<span class="muted">not added</span>'}</dd>
+        <dt>Telegram</dt><dd class="tg-row"><span class="muted">checking…</span></dd>
         <dt>Email</dt><dd>${f.email_masked ? `<span class="mono">${esc(f.email_masked)}</span> <span class="muted small">each alert by email (after they confirm once)</span>` : '<span class="muted">not added</span>'}</dd>
       </dl>
       <button class="link-btn edit">${f.phone_masked || f.email_masked ? "Change contacts" : "+ Add WhatsApp number or email"}</button>`;
     $(".edit", view).onclick = edit;
+    paalaStatus.then((st) => {
+      const row = $(".tg-row", view);
+      if (!row) return;
+      if (!st.telegram) { row.innerHTML = '<span class="muted">not set up</span>'; return; }
+      const link = `https://t.me/${encodeURIComponent(st.telegram)}?start=${encodeURIComponent(f.farmer_id)}`;
+      row.innerHTML = (f.telegram_connected
+        ? `<span class="mono">connected</span> <span class="muted small">voice alert every evening at 5 PM</span><br>`
+        : '<span class="muted">not connected</span> · ') +
+        `<a href="${link}" target="_blank" rel="noopener">${f.telegram_connected ? "Connect another phone" : "Connect on Telegram"} ↗</a>
+         <button type="button" class="link-btn copy-tg">copy link for the farmer</button>`;
+      $(".copy-tg", row).onclick = (e) => {
+        navigator.clipboard.writeText(link).then(() => (e.target.textContent = "copied ✓")).catch(() => prompt("Link:", link));
+      };
+    });
   };
   const edit = () => {
     view.innerHTML = `
@@ -284,6 +303,17 @@ async function sendWhatsApp(f, btn) {
     if (w) w.close();
     alert(`Could not prepare the WhatsApp message: ${e.message}`);
   }
+}
+
+async function sendTelegram(f, btn) {
+  const out = btn.closest(".d-sec").querySelector(".wa-status");
+  btn.disabled = true; out.textContent = "Sending on Telegram…";
+  try {
+    const r = await postJSON("/telegram/send", { farmer_id: f.farmer_id, night: currentNight });
+    out.textContent = `Telegram: Hindi text + Polly voice note ${r.telegram}.`;
+  } catch (e) {
+    out.textContent = `Not sent: ${e.message}${/connected/.test(e.message) ? " (use “Connect on Telegram” below)" : ""}`;
+  } finally { btn.disabled = false; }
 }
 
 // Centre the field in the part of the map not covered by the detail sheet.

@@ -20,6 +20,7 @@ from decimal import Decimal
 import boto3
 from botocore.config import Config
 
+import telegram as tg
 import whatsapp as wa
 from paala.advice import LEVEL_HI, hour_hi
 from paala.api import route, share_text
@@ -60,11 +61,14 @@ def voice(text: str, key: str) -> str:
     return key
 
 
+def polly_ogg(text: str) -> bytes:
+    """Polly OGG/Opus: the format WhatsApp and Telegram play as a voice note."""
+    return polly.synthesize_speech(Text=text, OutputFormat="ogg_opus", VoiceId="Kajal",
+                                   Engine="neural", LanguageCode="hi-IN")["AudioStream"].read()
+
+
 def voice_note(text: str, key: str) -> str:
-    """Polly OGG/Opus: the format WhatsApp shows as a voice note."""
-    audio = polly.synthesize_speech(Text=text, OutputFormat="ogg_opus", VoiceId="Kajal",
-                                    Engine="neural", LanguageCode="hi-IN")
-    s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=audio["AudioStream"].read(), ContentType="audio/ogg")
+    s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=polly_ogg(text), ContentType="audio/ogg")
     return key
 
 
@@ -119,7 +123,8 @@ def deliver(farmer: dict, r: dict, alert: dict) -> int:
         except Exception as e:
             print(f"sns failed {fid}: {e}")
     alert["whatsapp"] = whatsapp_alert(farmer, r, alert)
-    return 1 if went or alert["whatsapp"] in ("voice", "template") else 0
+    alert["telegram"] = telegram_alert(farmer, r)
+    return 1 if went or alert["whatsapp"] in ("voice", "template") or alert["telegram"].startswith("sent") else 0
 
 
 def template_params(farmer: dict, risk: dict) -> list[str]:
@@ -303,6 +308,144 @@ def handle_whatsapp_message(m: dict) -> None:
     send_voice_alert(farmer["phone"], fid, reply, int(time.time()))
 
 
+# ---------- Telegram: automatic voice alerts and a question bot ----------
+QUICK = [("❄️ कल रात पाला?", "q:कल रात पाला पड़ेगा?"), ("💧 सिंचाई करूं?", "q:क्या आज रात सिंचाई करूं?"),
+         ("🔥 धुआं कब करें?", "q:धुआं कब करना है?"), ("🌱 फसल की अवस्था", "q:फसल की अवस्था क्या है?")]
+
+
+def tg_send_voice_message(chat_id, text: str, title: str = "") -> None:
+    """Full text, then the same words as a Polly voice note with the question buttons."""
+    tg.send_text(chat_id, (title + "\n\n" if title else "") + text)
+    try:
+        tg.send_voice(chat_id, polly_ogg(text), caption="🔊 सुनें", buttons=QUICK)
+    except Exception as e:
+        print(f"telegram voice failed: {e}")
+        tg.send_text(chat_id, "कोई और सवाल? नीचे बटन दबाएं या लिखकर भेजें।", buttons=QUICK)
+
+
+def alert_title(farmer: dict, risk: dict) -> str:
+    icon = {"SEVERE": "🔴", "WARNING": "🟠", "WATCH": "🟡", "SAFE": "🟢"}.get(risk["level"], "")
+    return f"{icon} {LEVEL_HI.get(risk['level'], 'पाला जांच')} · {farmer['village']}"
+
+
+def telegram_alert(farmer: dict, r: dict) -> str:
+    chats = farmer.get("tg_chats") or []
+    if not chats:
+        return "not connected"
+    if not tg.configured():
+        return "not configured"
+    sent = 0
+    for chat in chats:
+        try:
+            tg_send_voice_message(chat, r["advice"]["text"], alert_title(farmer, r["risk"]))
+            sent += 1
+        except Exception as e:
+            print(f"telegram failed {farmer['farmer_id']} chat {chat}: {e}")
+    return f"sent to {sent}" if sent else "failed"
+
+
+def _farmer_by_chat(chat_id) -> dict | None:
+    chat = str(chat_id)
+    return next((f for f in _from_ddb(FIELDS.scan()["Items"]) if chat in (f.get("tg_chats") or [])), None)
+
+
+def _link_chat(farmer_id: str, chat_id) -> dict | None:
+    """Attach this chat to one field (and detach it from any other)."""
+    chat, linked = str(chat_id), None
+    for f in _from_ddb(FIELDS.scan()["Items"]):
+        chats = [c for c in (f.get("tg_chats") or []) if c != chat]
+        if f["farmer_id"] == farmer_id:
+            chats.append(chat)
+            linked = f
+        elif chats == (f.get("tg_chats") or []):
+            continue
+        FIELDS.update_item(Key={"farmer_id": f["farmer_id"]}, UpdateExpression="SET tg_chats = :c",
+                           ExpressionAttributeValues={":c": chats})
+    return linked
+
+
+def handle_telegram(u: dict) -> None:
+    chat = u["chat_id"]
+    if u["kind"] == "start":
+        farmer = _link_chat(u["arg"], chat) if u["arg"] else None
+        if farmer is None:
+            tg.send_text(chat, "नमस्ते! मैं Paala हूं: पाले की चेतावनी, आपकी फसल के हिसाब से।\n\n"
+                               "अपने खेत से जुड़ने के लिए अपने FPO या कृषि विज्ञान केंद्र से मिला Paala लिंक खोलें।\n"
+                               "डेमो देखना हो तो यह भेजें: /start f006\n\nमदद: किसान कॉल सेंटर 1800-180-1551 (मुफ़्त)")
+            return
+        tg.send_text(chat, f"नमस्ते {farmer['name']} जी! 🙏 आप Paala से जुड़ गए।\n"
+                           f"अब {farmer['village']} के आपके खेत के लिए हर शाम 5 बजे पाले की जानकारी यहीं "
+                           "आवाज़ में आएगी। कोई भी सवाल लिखकर, बोलकर या बटन दबाकर पूछें।\n\n"
+                           "पिछली सर्दी की पाले वाली रात (11 जनवरी) का संदेश देखना हो तो /demo भेजें।")
+        u = {**u, "kind": "text", "text": "नमस्ते"}
+    else:
+        farmer = _farmer_by_chat(chat)
+    if farmer is None:
+        tg.send_text(chat, "यह चैट अभी किसी खेत से नहीं जुड़ी है। अपने FPO/KVK से मिला Paala लिंक खोलें, "
+                           "या डेमो के लिए भेजें: /start f006")
+        return
+    tg.send_typing(chat)
+    question = ""
+    if u["kind"] == "button":
+        tg.answer_callback(u["callback_id"])
+        question = u["data"][2:] if u["data"].startswith("q:") else ""
+    elif u["kind"] == "text":
+        question = u["text"]
+    elif u["kind"] == "voice":
+        try:
+            question = transcribe_bytes(tg.download_file(u["file_id"]), "ogg")
+        except Exception as e:
+            print(f"telegram voice question not transcribed: {e}")
+            tg.send_text(chat, f"{farmer['name']} जी, अभी आवाज़ वाला सवाल समझ नहीं पा रहा। "
+                               "कृपया लिखकर भेजें या नीचे बटन दबाएं।", buttons=QUICK)
+            return
+    night = parse_night("demo") if question.strip().lower() in ("/demo", "demo", "डेमो") else None
+    r = scan_field(farmer, night)
+    if "error" in r:
+        tg.send_text(chat, "माफ़ कीजिए, अभी मौसम की जानकारी नहीं मिल पाई। थोड़ी देर बाद फिर पूछें।")
+        return
+    if night is not None or not question or question.lower().strip("!. ") in GREETINGS or question == "/status":
+        title = alert_title(farmer, r["risk"]) + (" · 11 जनवरी की रात (डेमो)" if night else " · आज रात")
+        tg_send_voice_message(chat, r["advice"]["text"], title)
+        return
+    try:
+        ahead = outlook(farmer, None)
+    except Exception:
+        ahead = None
+    tg_send_voice_message(chat, answer(question, farmer, r["risk"], ahead)["text"])
+
+
+def telegram_webhook(event):
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    if not tg.secret_ok(headers.get("x-telegram-bot-api-secret-token")):
+        return _resp(403, {"error": "forbidden"})
+    raw = event.get("body") or "{}"
+    raw = base64.b64decode(raw).decode("utf-8") if event.get("isBase64Encoded") else raw
+    u = tg.parse(json.loads(raw))
+    if u:
+        try:
+            handle_telegram(u)
+        except Exception as e:  # always 200, or Telegram keeps retrying
+            print(f"telegram update failed: {e}")
+    return _resp(200, {"ok": True})
+
+
+def telegram_send_now(body: dict):
+    """Dashboard button: run the check for one field and send its Telegram voice alert now."""
+    farmer = next((f for f in _from_ddb(FIELDS.scan()["Items"]) if f["farmer_id"] == body.get("farmer_id")), None)
+    if farmer is None:
+        return _resp(404, {"error": "unknown farmer"})
+    if not tg.configured():
+        return _resp(503, {"error": "Telegram is not set up yet"})
+    if not farmer.get("tg_chats"):
+        return _resp(400, {"error": "the farmer hasn't connected Telegram yet"})
+    r = scan_field(farmer, parse_night(body.get("night")))
+    if "error" in r:
+        return _resp(502, {"error": r["error"]})
+    status = telegram_alert(farmer, r)
+    return _resp(200 if status.startswith("sent") else 502, {"telegram": status})
+
+
 def whatsapp_webhook(event, method: str, q: dict):
     if method == "GET":  # Meta's one-time handshake when the webhook is saved
         ok = q.get("hub.mode") == "subscribe" and q.get("hub.verify_token") and \
@@ -379,6 +522,8 @@ def api(event, context):
         return whatsapp_webhook(event, method, q)
     if path == "/whatsapp/twilio" and method == "POST":
         return twilio_webhook(event)
+    if path == "/telegram" and method == "POST":
+        return telegram_webhook(event)
     body = None
     if method == "POST":
         raw = event.get("body") or "{}"
@@ -390,9 +535,12 @@ def api(event, context):
             return _resp(400, {"error": "invalid JSON"})
 
     if path == "/status":
-        return _resp(200, {**ai_status(), "whatsapp": wa.configured()})
+        return _resp(200, {**ai_status(), "whatsapp": wa.configured(),
+                           "telegram": tg.username() if tg.configured() else None})
     if path == "/whatsapp/send":
         return whatsapp_send_now(body or {})
+    if path == "/telegram/send":
+        return telegram_send_now(body or {})
     if path == "/alerts":
         items = _from_ddb(ALERTS.scan()["Items"])
         return _resp(200, sorted(items, key=lambda a: a["ts"], reverse=True)[:100])
