@@ -2,10 +2,12 @@
 const FACTOR_TEXT = {
   clear_sky: "Clear sky", partly_clear: "Partly clear sky", calm_wind: "Calm air",
   light_wind: "Light wind", dry_air: "Dry air", cold_surface: "Cold ground surface",
+  overcast: "Overcast: crop stays near air temperature",
 };
 const FACTOR_HI = {
   clear_sky: "साफ आसमान", partly_clear: "आंशिक साफ", calm_wind: "शांत हवा",
   light_wind: "हल्की हवा", dry_air: "सूखी हवा", cold_surface: "ठंडी ज़मीन",
+  overcast: "बादल छाए",
 };
 const INK = { SEVERE: "#a3271f", WARNING: "#c2611a", WATCH: "#a07a00", SAFE: "#3d6b46" };
 
@@ -69,6 +71,13 @@ function render() {
   results.forEach((r) => counts[r.risk.level]++);
   $("#summary").innerHTML = Object.keys(counts).map((lvl) =>
     `<div class="t lv-${lvl}"><b>${counts[lvl]}</b><span>${LEVEL[lvl].short}</span></div>`).join("");
+  // A mild night shows nothing to act on: point first-time visitors at the frost-night replay.
+  $("#replayCta")?.remove();
+  if (currentNight === "tonight" && !counts.SEVERE && !counts.WARNING) {
+    $("#nightLabel").insertAdjacentHTML("afterend",
+      `<button class="replay-cta" id="replayCta">No frost warning tonight. See what Paala does on a real frost night →</button>`);
+    $("#replayCta").onclick = () => document.querySelector('.nights [data-night="demo"]').click();
+  }
 
   const notice = failed.length
     ? `<div class="error">${failed.length} field(s) could not be checked: ${esc(failed[0].error)}
@@ -160,7 +169,7 @@ async function select(id, animate = true) {
       <h3>Message to the farmer <span class="muted">${r.sent_at ? `sent ${sentTime(r.sent_at)}` : "at 5 PM"}</span></h3>
       <blockquote class="slip" lang="hi">${esc(r.advice.text)}</blockquote>
       <p class="src">${r.advice.source === "bedrock" ? "Written by Amazon Bedrock" : "Written from Paala's Hindi templates"}
-        · ${r.audio_url ? "voice by Amazon Polly" : "browser voice (preview)"}</p>
+        · ${r.audio_url || window.PAALA_AWS_TRANSCRIBE ? "voice by Amazon Polly" : "browser voice (local preview)"}</p>
       <div class="btns">
         <button class="btn primary play">▶ Listen <span lang="hi">सुनें</span></button>
         <button class="btn wa">Send on WhatsApp</button>
@@ -182,7 +191,9 @@ async function select(id, animate = true) {
     </section>`;
 
   $(".x", d).onclick = closeDetail;
-  $(".play", d).onclick = () => speak(r.advice.text, r.audio_url);
+  const play = $(".play", d);
+  play.onclick = () => speak(r.advice.text, r.audio_url, { btn: play, refresh: async () =>
+    (r.audio_url = (await getJSON(`/farmer?id=${encodeURIComponent(f.farmer_id)}&night=${currentNight}`)).audio_url) });
   const waBtn = $(".wa", d);
   waBtn.onclick = () => sendWhatsApp(f, waBtn);
   paalaStatus.then((st) => { if (st.whatsapp) waBtn.textContent = "Send WhatsApp voice alert"; });
@@ -510,7 +521,7 @@ form.onsubmit = async (e) => {
   }
 };
 
-// Deep links for demos: ?night=demo&field=f006&ask=धुआं कब करना है?
+// Deep links for demos: ?night=demo&field=f003&ask=कल रात पाला पड़ेगा?
 (async () => {
   const p = new URLSearchParams(location.search);
   const n = p.get("night") === "demo" ? "demo" : "tonight";

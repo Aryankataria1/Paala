@@ -40,7 +40,7 @@
   </g>
   <g>
     <rect class="box" x="682" y="125" width="135" height="78" rx="12" stroke="#01A88D"/>
-    <text class="t" x="749" y="158">Bedrock</text><text class="s" x="749" y="178">Nova Lite · Hindi advice</text>
+    <text class="t" x="749" y="152">Bedrock</text><text class="s" x="749" y="172">Nova Lite · rephrasing</text><text class="s" x="749" y="190">pending enablement</text>
   </g>
   <g>
     <rect class="box" x="845" y="125" width="135" height="78" rx="12" stroke="#01A88D"/>
@@ -95,11 +95,11 @@
   </g>
   <g>
     <rect class="box" x="519" y="390" width="135" height="78" rx="12" stroke="#01A88D"/>
-    <text class="t" x="586" y="423">Transcribe</text><text class="s" x="586" y="443">Hindi speech → text</text>
+    <text class="t" x="586" y="418">Transcribe</text><text class="s" x="586" y="438">Hindi speech → text</text><text class="s" x="586" y="455">pending enablement</text>
   </g>
   <g>
     <rect class="box" x="682" y="390" width="135" height="78" rx="12" stroke="#01A88D"/>
-    <text class="t" x="749" y="418">Bedrock</text><text class="s" x="749" y="438">answers from that</text><text class="s" x="749" y="455">field's facts only</text>
+    <text class="t" x="749" y="418">Bedrock</text><text class="s" x="749" y="438">answers from facts only</text><text class="s" x="749" y="455">pending enablement</text>
   </g>
   <g>
     <rect class="box" x="845" y="390" width="135" height="78" rx="12" stroke="#01A88D"/>
@@ -118,7 +118,7 @@
   <!-- footer -->
   <rect x="30" y="556" width="1280" height="56" rx="12" fill="#0f1a2e" stroke="#22355a"/>
   <text x="50" y="580" fill="#e6edf7" font-size="14" font-weight="700">One AWS SAM template deploys it all</text>
-  <text x="50" y="600" fill="#93a4c0" font-size="12">Costs nothing while idle · one scan per evening covers every registered field · Bedrock falls back to Hindi templates</text>
+  <text x="50" y="600" fill="#93a4c0" font-size="12">Costs nothing while idle · one scan per evening covers every registered field · Bedrock, Transcribe: wired in, pending enablement on this account</text>
   <g font-size="11" fill="#93a4c0">
     <rect x="1010" y="570" width="10" height="10" rx="2" fill="#ED7100"/><text x="1025" y="579">compute</text>
     <rect x="1085" y="570" width="10" height="10" rx="2" fill="#01A88D"/><text x="1100" y="579">AI / ML</text>

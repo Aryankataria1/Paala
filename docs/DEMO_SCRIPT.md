@@ -5,6 +5,11 @@ Record at 1920×1080 with OBS or the Windows Game Bar (Win + Alt + R). Use the b
 on screen, and only say what the screen shows.** Upload to YouTube as *Unlisted*, then
 open the link in a signed-out (incognito) window to check it.
 
+**Add English subtitles over every Hindi voice clip** (YouTube Studio → Subtitles, or burn
+them in). Most judges don't speak Hindi, and Polly reading Hindi means nothing to them
+without them. Don't say "Bedrock" or "Transcribe" unless they actually run on the account
+by the time you record.
+
 Live site: https://main.d1atticl6qewds.amplifyapp.com
 
 ---
@@ -15,8 +20,8 @@ the rights to, such as Wikimedia Commons with credit), then the Paala masthead.
 
 > "Every December and January, on clear and still nights, ground frost, *paala*, can
 > wipe out a flowering crop in one night. Farmers *can* save it with a light irrigation
-> in the evening or a little smoke at night, but only if they know **by evening**. A
-> weather app says '4 degrees'. On a clear night the crop itself can be below zero."
+> in the evening, but only if they know **by evening**. A weather app says '3 degrees'.
+> On a clear, calm night the crop itself can be below zero."
 
 ### 0:20–0:45 · Register once
 **Screen:** *+ Register a field*. Type a name and a WhatsApp number. Choose **Punjab**, type
@@ -29,27 +34,32 @@ flowering (day 46)…"*. Save.
 > works it out every night from the sowing date."
 
 ### 0:45–1:15 · Why this crop, why tonight
-**Screen:** click *Replay · 11 Jan 2026 frost*. Three fields turn red. Click **हरदेव,
-Sri Ganganagar**: the stamp, the season ruler, then the chart.
+**Screen:** click *Replay · 11 Jan 2026 frost*. Three fields turn red. Click **रामेश्वर,
+Hisar**: the stamp, the season ruler, then the chart.
 
-> "This is the real weather of 11 January 2026, last winter's coldest night. Hardev's
-> chickpea is flowering. Flowers are damaged below 2 degrees. The dotted line is the
-> forecast air temperature; the red line is Paala's estimate at crop level, colder because
-> the sky is clear and the air is calm. It crosses the damage line before dawn, so SEVERE.
-> Sukhwinder's wheat saw the same cold, but tillering wheat tolerates minus 6, so no false alarm."
+> "This is the real weather of 11 January 2026, last winter's coldest night. Rameshwar's
+> mustard is filling its pods, and it is damaged below zero. The dotted line is the air
+> temperature: it never goes below 3 degrees, so a weather app would say 'cold, but no
+> frost'. The red line is Paala's estimate at crop level, colder because the sky is clear
+> and the air is calm. It crosses the damage line at 4 AM, so SEVERE.
+> Sukhwinder's wheat in Bathinda saw the same cold, but tillering wheat tolerates minus 6,
+> so no false alarm."
 
-Optional, 5 seconds: on the *Tonight* tab, Hardev's ruler says **vegetative, flowering in
-about 6 days**: "From that night, his frost limit rises by 4 degrees on its own."
+Optional, 5 seconds: on the *Tonight* tab, Hardev's chickpea at Sri Ganganagar says
+**vegetative, flowering in about 6 days**: "From that night, his frost limit rises by 4
+degrees on its own."
 
 ### 1:15–1:40 · The alert reaches the farmer
-**Screen:** the *Next five nights* strip, then the Hindi message. Press **▶ Listen** (Polly
-voice). Then cut to your **phone**: in the Paala Telegram bot, the alert arrives as text and a
-**voice note**; play it (click *Send Telegram voice alert* on the dashboard, or send `/demo` to
-the bot, just before). Briefly show the **alert email** too.
+**Screen:** the *Next five nights* strip, then the Hindi message (with subtitles). Press
+**▶ Listen**: the label under the message says *voice by Amazon Polly*. Then cut to your
+**phone**: in the Paala Telegram bot, the alert arrives as text and a **voice note**; play it
+(click *Send Telegram voice alert* on the dashboard, or send `/demo` to the bot, just
+before). Give this shot about 20 seconds: it is the strongest moment. Briefly show the
+**alert email** too.
 
-> "At 5 PM Hardev gets this in Hindi, in his name: what to do and when, read aloud by
-> Amazon Polly. It arrives by email through Amazon SNS, and
-> on his phone as a Telegram voice note. Every alert links to Hardev's own page."
+> "At 5 PM Rameshwar gets this in Hindi, in his name: water the field this evening, and
+> what to do before 4 AM, read aloud by Amazon Polly. It arrives on his phone as a
+> Telegram voice note, and by email through Amazon SNS, linking to his own page."
 
 ### 1:40–2:10 · The farmer asks back (Telegram + the farmer's page)
 **Phone first:** in the bot, tap **❄️ कल रात पाला?**; a spoken answer comes back. Then:
@@ -57,7 +67,7 @@ the bot, just before). Briefly show the **alert email** too.
 tap the mic and say *"कल रात पाला पड़ेगा?"* (Will there be frost tomorrow night?). The
 answer appears and is spoken. Then tap *"फसल की अवस्था क्या है?"*.
 
-> "This page is for Hardev, on his phone, in Hindi. He can ask by voice about his own
+> "This page is for Rameshwar, on his phone, in Hindi. He can ask by voice about his own
 > field: tomorrow night, his crop's stage, whether to water. Paala answers and speaks the
 > reply. For anything else, the free Kisan Call Centre is one tap away."
 
@@ -89,7 +99,9 @@ in the AWS console, region ap-south-1:
 
 **Before recording:**
 1. `powershell -ExecutionPolicy Bypass -File .\send-demo-alerts.ps1` so fresh alert emails
-   arrive with working voice links.
-2. Open https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006 for the replay,
-   and https://main.d1atticl6qewds.amplifyapp.com/farmer.html?id=f006&night=demo for the farmer's page.
+   arrive.
+2. Open https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f003 for the replay,
+   and https://main.d1atticl6qewds.amplifyapp.com/farmer.html?id=f003&night=demo for the farmer's page.
 3. Allow the microphone in the browser once before recording the voice question.
+4. On your phone, open https://t.me/Paala_frost_bot?start=f003 and tap Start, so the bot is
+   linked to Rameshwar's field (it moves your chat off any other field).

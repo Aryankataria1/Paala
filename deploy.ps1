@@ -17,7 +17,8 @@ param(
   [string]$Region = "ap-south-1",
   [string]$Stack = "paala",
   [string]$AmplifyAppName = "paala",
-  [switch]$SkipScan   # update code/dashboard without sending alert emails
+  [switch]$SkipScan,  # update code/dashboard without sending alert emails
+  [switch]$WhatsApp   # send WhatsApp through the Cloud API (needs Meta business verification)
 )
 $ErrorActionPreference = "Stop"
 $env:AWS_CLI_FILE_ENCODING = "UTF-8"   # seed data contains Hindi names
@@ -50,9 +51,12 @@ try {
     "--region", $Region, "--no-confirm-changeset", "--no-fail-on-empty-changeset")
   $overrides = @("SiteUrl=$Site")
   if ($AlertEmail) { $overrides += "AlertEmail=$AlertEmail" }
-  # WhatsApp is switched on by setup-whatsapp.ps1, which stores the phone number ID in SSM
-  $waId = (& cmd /c "aws ssm get-parameter --name /paala/whatsapp/phone_number_id --region $Region --query Parameter.Value --output text 2>nul")
-  if ($LASTEXITCODE -eq 0 -and $waId) { $overrides += "WhatsAppPhoneNumberId=$($waId.Trim())"; Write-Host "WhatsApp: on (phone number ID $($waId.Trim()))" }
+  # WhatsApp Cloud API: setup-whatsapp.ps1 stores the phone number ID in SSM; -WhatsApp turns it on
+  # Without -WhatsApp the dashboard opens WhatsApp with the alert ready to send (wa.me link).
+  $waId = $null
+  if ($WhatsApp) { $waId = (& cmd /c "aws ssm get-parameter --name /paala/whatsapp/phone_number_id --region $Region --query Parameter.Value --output text 2>nul") }
+  if ($WhatsApp -and $LASTEXITCODE -eq 0 -and $waId) { $overrides += "WhatsAppPhoneNumberId=$($waId.Trim())"; Write-Host "WhatsApp: on (phone number ID $($waId.Trim()))" }
+  else { $overrides += "WhatsAppPhoneNumberId=off"; Write-Host "WhatsApp: click-to-send links (add -WhatsApp for the Cloud API)" }
   $samArgs += @("--parameter-overrides") + $overrides
   sam @samArgs
   if ($LASTEXITCODE -ne 0) { throw "sam deploy failed" }
@@ -120,6 +124,6 @@ Write-Host "  /ask answered by: $($ask.answer.source)$(if ($ask.answer.audio_url
 
 Step "Done"
 Write-Host "Dashboard : $Site" -ForegroundColor Green
-Write-Host "Frost demo: $Site/?night=demo&field=f006" -ForegroundColor Green
+Write-Host "Frost demo: $Site/?night=demo&field=f003" -ForegroundColor Green
 Write-Host "API       : $Api"
 if ($AlertEmail) { Write-Host "Check $AlertEmail for the SNS 'Subscription Confirmation' email and click Confirm, then re-run the scan." -ForegroundColor Yellow }

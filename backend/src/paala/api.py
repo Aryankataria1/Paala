@@ -19,7 +19,7 @@ from datetime import date, timedelta
 from .advice import make_advice
 from .ask import answer
 from .crops import CALENDAR, CROPS, get_stage
-from .forecast import get_overnight
+from .forecast import DEMO_NIGHT, get_overnight
 from .risk import assess
 from .scan import outlook, parse_night, scan_all, scan_field
 
@@ -100,12 +100,16 @@ def new_field(body: dict) -> dict:
     return field
 
 
-def share_text(r: dict, site_url: str = "") -> str:
+def share_text(r: dict, site_url: str = "", night: date | None = None) -> str:
+    """The alert as plain text, with a link to the farmer's own page (Listen + questions).
+
+    The page makes a fresh Polly link on every visit, so the message never carries a
+    short-lived S3 link that stops working an hour after 5 PM.
+    """
     text = r["advice"]["text"]
-    if r.get("audio_url"):
-        text += f"\n\n🔊 सुनें: {r['audio_url']}"
     if site_url:
-        text += f"\n\n❓ सवाल पूछें: {site_url}/farmer.html?id={r['farmer_id']}"
+        demo = "&night=demo" if night == DEMO_NIGHT else ""
+        text += f"\n\n🔊 सुनें और सवाल पूछें: {site_url}/farmer.html?id={r['farmer_id']}{demo}"
     return text
 
 
@@ -193,7 +197,7 @@ def route(path: str, q: dict, load_fields, body: dict | None = None,
             if "error" in r:
                 return 502, {"error": r["error"]}
             decorate([r], night)
-            text = share_text(r, site_url)
+            text = share_text(r, site_url, night)
             phone = (farmer.get("phone") or "").lstrip("+")
             url = (f"https://wa.me/{phone}" if phone else "https://wa.me/") + \
                 "?text=" + urllib.parse.quote(text)

@@ -34,8 +34,10 @@ class HandlerTests(unittest.TestCase):
             mock.patch.object(handlers, "ALERTS", self.alerts),
             mock.patch.object(handlers, "sns", self.sns),
             mock.patch.object(handlers, "TOPIC_ARN", "arn:topic"),
+            mock.patch.object(handlers, "SITE_URL", "https://site"),
             mock.patch.object(handlers, "voice", side_effect=lambda text, key: key),
             mock.patch.object(handlers, "presign", side_effect=lambda key: f"https://s3/{key}"),
+            mock.patch.object(handlers, "s3", mock.MagicMock()),
         ]
         for p in patches:
             p.start()
@@ -48,7 +50,9 @@ class HandlerTests(unittest.TestCase):
         self.sns.publish.assert_called_once()
         subject = self.sns.publish.call_args.kwargs["Subject"]
         self.assertTrue(subject.isascii())  # SNS subjects must be ASCII
-        self.assertIn("https://s3/alerts/f1/", self.sns.publish.call_args.kwargs["Message"])
+        message = self.sns.publish.call_args.kwargs["Message"]
+        self.assertIn("https://site/farmer.html?id=f1&night=demo", message)
+        self.assertNotIn("https://s3/", message)  # presigned links expire; the page voices fresh
         stored = [c.kwargs["Item"] for c in self.alerts.put_item.call_args_list]
         self.assertEqual([a["night"] for a in stored], ["2026-01-11", "2026-01-11"])
         self.assertTrue(stored[0]["audio_key"].startswith("alerts/f1/"))
@@ -70,8 +74,17 @@ class HandlerTests(unittest.TestCase):
         body = {"night": "2026-01-11", "results": [result("f1", "SEVERE"), result("f2", "SAFE")]}
         handlers.attach_sent_alerts(body)
         self.assertEqual(body["results"][0]["advice"]["text"], "sent")
-        self.assertEqual(body["results"][0]["audio_url"], "https://s3/alerts/f1/200.mp3")
+        self.assertTrue(body["results"][0]["audio_url"].startswith("https://s3/advice/v2/"))
         self.assertEqual(body["results"][1]["advice"]["text"], "advice f2")
+
+    def test_listen_plays_polly_even_without_a_stored_voice(self):
+        self.alerts.scan.return_value = {"Items": [
+            {"farmer_id": "f1", "ts": 100, "night": "2026-01-11", "advice": {"text": "sent"}}]}
+        handlers.s3.head_object.side_effect = RuntimeError("404")
+        body = {"night": "2026-01-11", "results": [result("f1", "SEVERE"), result("f2", "SAFE")]}
+        handlers.attach_sent_alerts(body)
+        self.assertTrue(body["results"][0]["audio_url"].startswith("https://s3/advice/v2/"))
+        self.assertNotIn("audio_url", body["results"][1])  # safe fields in the list are skipped
 
     def test_api_registers_field_in_dynamodb(self):
         event = {"rawPath": "/fields", "requestContext": {"http": {"method": "POST"}},

@@ -13,14 +13,21 @@ LEVELS = [  # (max margin in deg C, level)
     (1.5, "WARNING"),
     (3.0, "WATCH"),
 ]
+OVERCAST = 80  # % cloud cover above which radiation frost is unlikely
 
 
 def radiative_cooling(hour: dict) -> tuple[float, list[str]]:
-    """Degrees by which the canopy is likely colder than 2 m air."""
-    cool, why = 1.0, []
+    """Degrees by which the canopy is likely colder than 2 m air.
+
+    Under an overcast sky (or fog) the clouds send heat back down, so the crop
+    stays close to the air temperature whatever the wind does.
+    """
     cloud = hour.get("cloud_cover") or 0
     wind = hour.get("wind_speed_10m") or 0
     t, dew = hour.get("temperature_2m"), hour.get("dew_point_2m")
+    if cloud > OVERCAST:
+        return 0.3, ["overcast"]
+    cool, why = 1.0, []
     if cloud <= 20:
         cool += 2.0; why.append("clear_sky")
     elif cloud <= 50:

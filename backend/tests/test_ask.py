@@ -4,6 +4,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
+from paala.advice import action_lines, deg, hour_hi, of_hi, template_advice  # noqa: E402
 from paala.ask import answer  # noqa: E402
 from paala.risk import assess  # noqa: E402
 
@@ -70,3 +71,44 @@ class FollowUpTests(unittest.TestCase):
         # "कल्ले" (tillers) contains "कल" (tomorrow) but must not trigger the outlook
         text = answer("कल्ले कम क्यों हैं?", FARMER, self.risk, self.outlook)["text"]
         self.assertNotIn("शनिवार", text)
+
+
+class ActionTests(unittest.TestCase):
+    def test_small_hours_are_night_not_afternoon(self):
+        self.assertEqual(hour_hi("2026-01-12T01:00"), "रात 1 बजे")
+        self.assertEqual(hour_hi("2026-01-12T00:00"), "रात 12 बजे")
+        self.assertEqual(hour_hi("2026-01-12T13:00"), "दोपहर 1 बजे")
+
+    def test_smoke_window_ends_at_the_coldest_hour(self):
+        r = assess(night(1), "chickpea", "flowering")  # coldest 05:00
+        smoke = [line for line in action_lines(r) if "धुआं" in line][0]
+        self.assertTrue(smoke.startswith("रात 2 बजे से सुबह 5 बजे तक"))
+        self.assertIn("पराली न जलाएं", smoke)
+
+    def test_field_crops_are_not_told_to_cover(self):
+        r = assess(night(1), "chickpea", "flowering")
+        self.assertNotIn("ढक", template_advice(FARMER, r))
+
+    def test_tomato_nursery_is_told_to_cover(self):
+        r = assess(night(1), "tomato", "nursery")
+        self.assertIn("ढक", template_advice(FARMER, r))
+
+    def test_no_minus_zero_degrees(self):
+        self.assertEqual(deg(-0.2), "0°C")
+        self.assertEqual(deg(-0.8), "-1°C")
+
+    def test_hindi_oblique_before_ki(self):
+        self.assertEqual(of_hi("चना"), "चने")
+        self.assertEqual(of_hi("फली भरना"), "फली भरने")
+        self.assertEqual(of_hi("सरसों"), "सरसों")
+        r = assess(night(1), "chickpea", "flowering")
+        self.assertIn("चने की फसल", template_advice(FARMER, r))
+
+    def test_no_smoke_under_overcast_sky(self):
+        hours = [{"time": "2026-01-12T07:00", "temperature_2m": 0.1, "dew_point_2m": 0.1,
+                  "relative_humidity_2m": 100, "cloud_cover": 100, "wind_speed_10m": 4,
+                  "soil_temperature_0cm": None}]
+        r = assess(hours, "chickpea", "flowering")
+        self.assertEqual(r["level"], "SEVERE")
+        self.assertFalse(any("धुआं" in line for line in action_lines(r)))
+        self.assertIn("फायदा नहीं", answer("धुआं कब करना है?", FARMER, r)["text"])

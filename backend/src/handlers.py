@@ -8,7 +8,8 @@ api           - API Gateway (HTTP API) for the dashboard:
 """
 
 import base64
-import urllib.parse
+import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import uuid
 
 import json
@@ -22,9 +23,10 @@ from botocore.config import Config
 
 import telegram as tg
 import whatsapp as wa
-from paala.advice import LEVEL_HI, hour_hi
+from paala.advice import LEVEL_HI, deg, hour_hi
 from paala.api import route, share_text
 from paala.ask import answer
+from paala.speech import ssml_hi
 from paala.scan import outlook, parse_night, scan_all, scan_field
 
 ddb = boto3.resource("dynamodb")
@@ -52,24 +54,36 @@ def _from_ddb(obj):
     return json.loads(json.dumps(obj, default=lambda d: float(d)))
 
 
+def polly_hi(text: str, fmt: str) -> bytes:
+    """Kajal (Hindi, neural), reading the spoken version of the message (see paala/speech.py)."""
+    return polly.synthesize_speech(Text=ssml_hi(text), TextType="ssml", OutputFormat=fmt, VoiceId="Kajal",
+                                   Engine="neural", LanguageCode="hi-IN")["AudioStream"].read()
+
+
 def voice(text: str, key: str) -> str:
     """Synthesize Hindi speech with Polly and store it in S3. Returns the S3 key."""
-    audio = polly.synthesize_speech(Text=text, OutputFormat="mp3", VoiceId="Kajal",
-                                    Engine="neural", LanguageCode="hi-IN")
-    s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=audio["AudioStream"].read(),
-                  ContentType="audio/mpeg")
+    s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=polly_hi(text, "mp3"), ContentType="audio/mpeg")
     return key
 
 
 def polly_ogg(text: str) -> bytes:
     """Polly OGG/Opus: the format WhatsApp and Telegram play as a voice note."""
-    return polly.synthesize_speech(Text=text, OutputFormat="ogg_opus", VoiceId="Kajal",
-                                   Engine="neural", LanguageCode="hi-IN")["AudioStream"].read()
+    return polly_hi(text, "ogg_opus")
 
 
 def voice_note(text: str, key: str) -> str:
     s3.put_object(Bucket=AUDIO_BUCKET, Key=key, Body=polly_ogg(text), ContentType="audio/ogg")
     return key
+
+
+def advice_audio(text: str) -> str:
+    """Polly voice for any message, cached in S3 by its text, as a fresh link."""
+    key = f"advice/v2/{hashlib.sha1(text.encode('utf-8')).hexdigest()}.mp3"
+    try:
+        s3.head_object(Bucket=AUDIO_BUCKET, Key=key)
+    except Exception:
+        voice(text, key)
+    return presign(key)
 
 
 def presign(key: str) -> str:
@@ -117,8 +131,7 @@ def deliver(farmer: dict, r: dict, alert: dict) -> int:
         print(f"polly failed {fid}: {e}")
     if TOPIC_ARN:
         try:
-            msg = share_text({**r, "audio_url": presign(alert["audio_key"]) if "audio_key" in alert else None},
-                             SITE_URL)
+            msg = share_text(r, SITE_URL, parse_night(alert["night"]))
             # farmer_id attribute: a farmer's own email subscription only receives their alerts
             sns.publish(TopicArn=TOPIC_ARN, Subject=f"Paala: {risk['level']} frost alert - {fid}",
                         Message=msg, MessageAttributes={
@@ -134,7 +147,7 @@ def deliver(farmer: dict, r: dict, alert: dict) -> int:
 def template_params(farmer: dict, risk: dict) -> list[str]:
     """Variables of the approved 'paala_frost_alert' template, in order {{1}}..{{5}}."""
     c = risk["coldest"]
-    return [farmer["name"], LEVEL_HI[risk["level"]], farmer["village"], hour_hi(c["time"]), f"{c['canopy_c']:.0f}"]
+    return [farmer["name"], LEVEL_HI[risk["level"]], farmer["village"], hour_hi(c["time"]), str(round(c["canopy_c"]))]
 
 
 def whatsapp_alert(farmer: dict, r: dict, alert: dict) -> str:
@@ -184,8 +197,19 @@ def attach_to(results: list, night) -> None:
         if a and "advice" in r:
             r["advice"] = a["advice"]
             r["sent_at"] = a["ts"]
-            if a.get("audio_key"):
-                r["audio_url"] = presign(a["audio_key"])
+    # Every Listen button plays Amazon Polly, voiced from the message text (cached by text),
+    # so the dashboard always uses the current, clearer spoken version.
+    # One field: always. The whole list: only fields with a warning, to keep /scan fast.
+    todo = [r for r in results if "advice" in r and not r.get("audio_url") and
+            (len(results) == 1 or r["risk"]["level"] in ("SEVERE", "WARNING"))]
+
+    def add_voice(r):
+        try:
+            r["audio_url"] = advice_audio(r["advice"]["text"])
+        except Exception as e:  # the browser voice is the fallback
+            print(f"polly on demand failed {r.get('farmer_id')}: {e}")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(add_voice, todo))
 
 
 def subscribe_email(field: dict) -> None:
@@ -314,10 +338,10 @@ def handle_whatsapp_message(m: dict) -> None:
 
 # ---------- Telegram: automatic voice alerts and a question bot ----------
 QUICK = [("❄️ कल रात पाला?", "q:कल रात पाला पड़ेगा?"), ("💧 सिंचाई करूं?", "q:क्या आज रात सिंचाई करूं?"),
-         ("🔥 धुआं कब करें?", "q:धुआं कब करना है?"), ("🌱 फसल की अवस्था", "q:फसल की अवस्था क्या है?")]
+         ("🌡️ कितनी ठंड होगी?", "q:आज रात तापमान कितना जाएगा?"), ("🌱 फसल की अवस्था", "q:फसल की अवस्था क्या है?")]
 
 
-DEMO_BUTTON = [("🌾 डेमो खेत से जुड़ें (हरदेव, श्रीगंगानगर)", "link:f006")]
+DEMO_BUTTON = [("🌾 डेमो खेत से जुड़ें (रामेश्वर, हिसार)", "link:f003")]
 
 
 def tg_send_voice_message(chat_id, text: str, title: str = "") -> None:
@@ -354,7 +378,7 @@ def telegram_alert(farmer: dict, r: dict) -> str:
 def daily_line(farmer: dict, risk: dict) -> str:
     """The short evening message on nights without a frost warning."""
     c = risk["coldest"]
-    low = f"फसल के पास सबसे कम लगभग {c['canopy_c']:.0f}°C ({hour_hi(c['time'])})"
+    low = f"फसल के पास सबसे कम लगभग {deg(c['canopy_c'])} ({hour_hi(c['time'])})"
     if risk["level"] == "WATCH":
         return (f"🟡 {farmer['name']} जी, आज रात {farmer['village']} में पाले की हल्की संभावना है। {low}। "
                 "अभी कुछ करने की ज़रूरत नहीं, पर कल शाम 5 बजे फिर बताएंगे।")
@@ -507,30 +531,6 @@ def whatsapp_webhook(event, method: str, q: dict):
     return _resp(200, {"ok": True})
 
 
-def twilio_webhook(event):
-    """Twilio posts incoming WhatsApp messages and delivery receipts as a form."""
-    raw = event.get("body") or ""
-    raw = base64.b64decode(raw).decode("utf-8") if event.get("isBase64Encoded") else raw
-    form = {k: v[0] for k, v in urllib.parse.parse_qs(raw, keep_blank_values=True).items()}
-    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
-    url = f"https://{event.get('requestContext', {}).get('domainName', '')}{event.get('rawPath', '')}"
-    if not wa.twilio_signature_ok(url, form, headers.get("x-twilio-signature")):
-        print(f"twilio webhook: bad signature for {url}")
-        return {"statusCode": 403, "body": "forbidden"}
-    if form.get("MessageStatus") and not form.get("Body"):
-        print(f"whatsapp status: {json.dumps({k: form.get(k) for k in ('MessageStatus', 'ErrorCode', 'ErrorMessage', 'To')})}")
-    wa.start_twiml_reply()
-    try:
-        for m in wa.twilio_inbound(form):
-            try:
-                handle_whatsapp_message(m)
-            except Exception as e:
-                print(f"whatsapp message failed: {e}")
-    finally:
-        twiml = wa.finish_twiml_reply()
-    return {"statusCode": 200, "headers": {"Content-Type": "text/xml; charset=utf-8"}, "body": twiml}
-
-
 def whatsapp_send_now(body: dict):
     """Dashboard demo button: run the check for one field and send its WhatsApp alert now."""
     farmer = next((f for f in _from_ddb(FIELDS.scan()["Items"]) if f["farmer_id"] == body.get("farmer_id")), None)
@@ -559,8 +559,6 @@ def api(event, context):
     q = event.get("queryStringParameters") or {}
     if path == "/whatsapp":  # raw body needed for the signature check
         return whatsapp_webhook(event, method, q)
-    if path == "/whatsapp/twilio" and method == "POST":
-        return twilio_webhook(event)
     if path == "/telegram" and method == "POST":
         return telegram_webhook(event)
     body = None

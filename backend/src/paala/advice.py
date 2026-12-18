@@ -12,7 +12,7 @@ LEVEL_HI = {"SEVERE": "भारी पाला", "WARNING": "पाले क�
 
 ACTIONS_HI = {
     "irrigate": "आज शाम 5 से 7 बजे के बीच खेत में हल्की सिंचाई करें। नम मिट्टी रात में गर्मी बनाए रखती है।",
-    "smoke": "रात 1 से 4 बजे के बीच खेत की मेड़ पर हवा की दिशा में थोड़ा धुआं करें।",
+    "smoke": "{start} से {end} तक खेत की मेड़ पर हवा की दिशा में थोड़ा धुआं करें। पराली न जलाएं।",
     "cover": "नर्सरी और छोटे पौधों को पुआल या पॉलीथीन से ढक दें।",
     "watch": "रात में मौसम पर नज़र रखें। खेत सूखा हो तो हल्की सिंचाई कर दें।",
 }
@@ -24,24 +24,61 @@ ACTIONS_BY_LEVEL = {
     "SAFE": [],
 }
 
+# Covering is practical only for nurseries and young vegetable plants, not a field of wheat.
+COVERABLE_CROPS = {"tomato"}
+
+
+def deg(c: float) -> str:
+    """Whole degrees for speech and text: -0.2 -> '0°C', never '-0°C'."""
+    return f"{round(c)}°C"
+
+
+def of_hi(label: str) -> str:
+    """Oblique form before 'की': 'चना' -> 'चने', 'फली भरना' -> 'फली भरने'."""
+    return label[:-2] + "ने" if label.endswith("ना") else label
+
+
+def clock_hi(h: int) -> str:
+    h %= 24
+    part = "सुबह" if 4 <= h < 12 else "दोपहर" if 12 <= h < 16 else "शाम" if 16 <= h < 20 else "रात"
+    return f"{part} {h % 12 or 12} बजे"
+
 
 def hour_hi(iso: str) -> str:
-    h = int(iso[11:13])
-    part = "सुबह" if 4 <= h < 12 else "दोपहर" if h < 16 else "शाम" if h < 20 else "रात"
-    return f"{part} {h % 12 or 12} बजे"
+    return clock_hi(int(iso[11:13]))
+
+
+def action_keys(risk: dict) -> list[str]:
+    """Safe actions for this risk level and crop."""
+    overcast = "overcast" in (risk.get("coldest") or {}).get("factors", [])
+    return [a for a in ACTIONS_BY_LEVEL[risk["level"]]
+            if (a != "cover" or risk.get("crop") in COVERABLE_CROPS)
+            and (a != "smoke" or not overcast)]  # smoke does nothing under cloud or fog
+
+
+def action_text(key: str, risk: dict) -> str:
+    """One action in Hindi; smoke is timed to the three hours before the coldest hour."""
+    if key == "smoke":
+        h = int(risk["coldest"]["time"][11:13])
+        return ACTIONS_HI["smoke"].format(start=clock_hi(h - 3), end=clock_hi(h))
+    return ACTIONS_HI[key]
+
+
+def action_lines(risk: dict) -> list[str]:
+    return [action_text(a, risk) for a in action_keys(risk)]
 
 
 def template_advice(farmer: dict, risk: dict) -> str:
     c = risk["coldest"]
     if risk["level"] == "SAFE":
-        return (f"{farmer['name']} जी, आज रात आपकी {risk['crop_hi']} की फसल पर "
-                f"पाले का खतरा नहीं है। न्यूनतम तापमान लगभग {c['air_c']:.0f}°C रहेगा।")
+        return (f"{farmer['name']} जी, आज रात आपकी {of_hi(risk['crop_hi'])} की फसल पर "
+                f"पाले का खतरा नहीं है। न्यूनतम तापमान लगभग {deg(c['air_c'])} रहेगा।")
     lines = [
         f"{farmer['name']} जी, {LEVEL_HI[risk['level']]}! आज रात {farmer['village']} में "
-        f"{hour_hi(c['time'])} के आसपास फसल के पास तापमान लगभग {c['canopy_c']:.0f}°C तक गिर सकता है।",
-        f"आपकी {risk['crop_hi']} की फसल ({risk['stage_hi']}) इस समय पाले से नुकसान झेल सकती है।",
+        f"{hour_hi(c['time'])} के आसपास फसल के पास तापमान लगभग {deg(c['canopy_c'])} तक गिर सकता है।",
+        f"आपकी {of_hi(risk['crop_hi'])} की फसल ({risk['stage_hi']}) इस समय पाले से नुकसान झेल सकती है।",
     ]
-    lines += [ACTIONS_HI[a] for a in ACTIONS_BY_LEVEL[risk["level"]]]
+    lines += action_lines(risk)
     return " ".join(lines)
 
 
@@ -64,7 +101,7 @@ def bedrock_advice(farmer: dict, risk: dict) -> str:
         "crop": risk["crop_hi"], "stage": risk["stage_hi"], "level": LEVEL_HI[risk["level"]],
         "coldest_time": hour_hi(risk["coldest"]["time"]),
         "canopy_temp_c": risk["coldest"]["canopy_c"],
-        "recommended_actions": [ACTIONS_HI[a] for a in ACTIONS_BY_LEVEL[risk["level"]]],
+        "recommended_actions": action_lines(risk),
     }
     client = boto3.client("bedrock-runtime", region_name=os.environ.get("PAALA_BEDROCK_REGION", "us-east-1"))
     resp = client.converse(

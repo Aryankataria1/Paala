@@ -68,6 +68,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .nights button small { display: block; font: 400 12px var(--sans); }
 .nights button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--mustard); }
+.replay-cta { display: block; margin: 10px 26px 0; padding: 9px 12px; width: calc(100% - 52px); text-align: left;
+  font: 600 13px var(--sans); color: var(--frost); background: var(--paper-2); border: 1px solid var(--frost);
+  border-radius: 4px; cursor: pointer; }
+.replay-cta:hover { background: #fff; }
 .night-note { margin: 10px 26px 0; font-size: 13px; color: var(--ink-2); font-style: italic; font-family: var(--serif); }
 
 .tally { display: grid; grid-template-columns: repeat(4, 1fr); margin: 14px 26px 6px; border: 1px solid var(--rule-2); background: var(--sheet); }

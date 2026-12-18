@@ -9,7 +9,7 @@ import os
 import re
 from datetime import date
 
-from .advice import ACTIONS_BY_LEVEL, ACTIONS_HI, LEVEL_HI, hour_hi
+from .advice import ACTIONS_HI, LEVEL_HI, action_keys, action_lines, action_text, deg, hour_hi, of_hi
 
 PROMPT = """You are Paala, a frost-warning assistant for small farmers in North India.
 A farmer asked a question by voice. Answer in simple spoken Hindi (Devanagari),
@@ -48,7 +48,7 @@ def _facts(farmer: dict, risk: dict, outlook: list | None = None) -> dict:
         "coldest_time": hour_hi(c["time"]),
         "coldest_crop_temp_c": c["canopy_c"], "coldest_air_temp_c": c["air_c"],
         "crop_damage_limit_c": risk["critical_c"],
-        "recommended_actions": [ACTIONS_HI[a] for a in ACTIONS_BY_LEVEL[risk["level"]]],
+        "recommended_actions": action_lines(risk),
     }
 
 
@@ -71,7 +71,7 @@ def _has(q: str, *words: str) -> bool:
 
 def _outlook_answer(name: str, outlook: list) -> str:
     risky = [n for n in outlook[1:] if n["level"] in ("SEVERE", "WARNING")]
-    parts = [f"{night_hi(n['night'])}: {LEVEL_HI[n['level']]}, फसल के पास लगभग {n['coldest_c']:.0f}°C"
+    parts = [f"{night_hi(n['night'])}: {LEVEL_HI[n['level']]}, फसल के पास लगभग {deg(n['coldest_c'])}"
              for n in outlook[1:4]]
     head = (f"{name}, आगे {len(risky)} रातों में पाले का खतरा है। " if risky
             else f"{name}, आने वाली रातों में पाले का बड़ा खतरा नहीं दिख रहा। ")
@@ -81,9 +81,9 @@ def _outlook_answer(name: str, outlook: list) -> str:
 def _growth_answer(name: str, risk: dict) -> str:
     g = risk.get("growth") or {}
     if not g.get("auto"):
-        return f"{name}, आपकी {risk['crop_hi']} की फसल अभी {risk['stage_hi']} की अवस्था में है।"
-    text = (f"{name}, बुवाई को {g['days_after_sowing']} दिन हुए हैं। आपकी {risk['crop_hi']} की फसल "
-            f"अभी {risk['stage_hi']} की अवस्था में है, जिसमें {risk['critical_c']:.0f}°C से नीचे नुकसान होता है।")
+        return f"{name}, आपकी {of_hi(risk['crop_hi'])} की फसल अभी {of_hi(risk['stage_hi'])} की अवस्था में है।"
+    text = (f"{name}, बुवाई को {g['days_after_sowing']} दिन हुए हैं। आपकी {of_hi(risk['crop_hi'])} की फसल "
+            f"अभी {of_hi(risk['stage_hi'])} की अवस्था में है, जिसमें {deg(risk['critical_c'])} से नीचे नुकसान होता है।")
     if g.get("next_stage_hi"):
         text += f" लगभग {g['next_stage_in_days']} दिन बाद {g['next_stage_hi']} शुरू होगा।"
     return text
@@ -93,7 +93,7 @@ def rule_answer(question: str, farmer: dict, risk: dict, outlook: list | None = 
     q = question.lower()
     words = set(re.split(r"[\s?,.!।]+", q))
     c, lvl = risk["coldest"], risk["level"]
-    acts = ACTIONS_BY_LEVEL[lvl]
+    acts = action_keys(risk)
     name = f"{farmer['name']} जी"
     at_risk = lvl in ("SEVERE", "WARNING")
 
@@ -103,8 +103,8 @@ def rule_answer(question: str, farmer: dict, risk: dict, outlook: list | None = 
     if _has(q, "अवस्था", "स्टेज", "stage", "कितने दिन", "बुवाई", "फूल कब", "avastha"):
         return _growth_answer(name, risk)
     if _has(q, "तापमान", "डिग्री", "temperature", "temp", "tapman"):
-        return (f"{name}, आज रात हवा का सबसे कम तापमान लगभग {c['air_c']:.0f}°C रहेगा, पर साफ आसमान "
-                f"और शांत हवा में फसल के पास यह लगभग {c['canopy_c']:.0f}°C तक जा सकता है "
+        return (f"{name}, आज रात हवा का सबसे कम तापमान लगभग {deg(c['air_c'])} रहेगा, पर साफ आसमान "
+                f"और शांत हवा में फसल के पास यह लगभग {deg(c['canopy_c'])} तक जा सकता है "
                 f"({hour_hi(c['time'])} के आसपास)।")
     if _has(q, "सिंचाई", "पानी", "irrigat", "water", "sinchai", "pani"):
         if "irrigate" in acts:
@@ -114,26 +114,32 @@ def rule_answer(question: str, farmer: dict, risk: dict, outlook: list | None = 
         return f"{name}, आज रात पाले के लिए सिंचाई की ज़रूरत नहीं है।"
     if _has(q, "धुआं", "धुंआ", "धुआँ", "smoke", "dhua"):
         if "smoke" in acts:
-            return f"{name}, {ACTIONS_HI['smoke']} सबसे ठंडा समय {hour_hi(c['time'])} के आसपास है।"
+            return f"{name}, {action_text('smoke', risk)} सबसे ठंडा समय {hour_hi(c['time'])} के आसपास है।"
+        if at_risk:
+            return (f"{name}, आज रात बादल या कोहरा है, इसलिए धुएं से फायदा नहीं होगा। "
+                    f"{ACTIONS_HI['irrigate']}")
         return f"{name}, आज रात धुआं करने की ज़रूरत नहीं है।"
     if _has(q, "कब", "समय", "टाइम", "time", "when", "kab"):
         return (f"{name}, सबसे ज़्यादा ठंड {hour_hi(c['time'])} के आसपास होगी, जब फसल के पास "
-                f"तापमान लगभग {c['canopy_c']:.0f}°C रहेगा।")
+                f"तापमान लगभग {deg(c['canopy_c'])} रहेगा।")
     if _has(q, "नुकसान", "खराब", "बचे", "damage", "loss", "nuksan"):
         if at_risk:
-            return (f"{name}, आपकी {risk['crop_hi']} की फसल {risk['critical_c']:.0f}°C से नीचे खराब होने लगती है, "
-                    f"और आज रात तापमान लगभग {c['canopy_c']:.0f}°C तक जा सकता है। "
-                    f"{ACTIONS_HI[acts[0]]}")
+            return (f"{name}, आपकी {of_hi(risk['crop_hi'])} की फसल {deg(risk['critical_c'])} से नीचे खराब होने लगती है, "
+                    f"और आज रात तापमान लगभग {deg(c['canopy_c'])} तक जा सकता है। "
+                    f"{action_text(acts[0], risk)}")
         return f"{name}, आज रात नुकसान की संभावना कम है। तापमान फसल की सीमा से ऊपर रहेगा।"
     if _has(q, "ढक", "cover", "पॉलीथीन", "पुआल", "dhak"):
         if "cover" in acts:
             return f"{name}, हाँ। {ACTIONS_HI['cover']}"
+        if at_risk:
+            return (f"{name}, पूरे खेत को ढकना व्यावहारिक नहीं है। "
+                    f"{ACTIONS_HI['irrigate']}")
         return f"{name}, आज रात ढकने की ज़रूरत नहीं है।"
     if _has(q, "पाला", "ठंड", "खतरा", "frost", "cold", "risk", "pala", "thand"):
         if lvl == "SAFE":
             return f"{name}, आज रात पाले का खतरा नहीं है। निश्चिंत रहें।"
         return (f"{name}, आज रात {LEVEL_HI[lvl]} है। {hour_hi(c['time'])} के आसपास फसल के पास "
-                f"तापमान लगभग {c['canopy_c']:.0f}°C हो सकता है। " + " ".join(ACTIONS_HI[a] for a in acts))
+                f"तापमान लगभग {deg(c['canopy_c'])} हो सकता है। " + " ".join(action_text(a, risk) for a in acts))
     return (f"{name}, मैं पाले, ठंड, आने वाली रातों और आपकी फसल की अवस्था के बारे में बता सकता हूं। "
             f"जैसे पूछें: 'कल रात पाला पड़ेगा?' या 'क्या आज सिंचाई करूं?'। दूसरे सवालों के लिए "
             f"किसान कॉल सेंटर 1800-180-1551 (मुफ़्त) या अपने कृषि विज्ञान केंद्र से संपर्क करें।")

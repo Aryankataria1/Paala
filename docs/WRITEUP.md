@@ -30,10 +30,12 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    **damage limit for that crop at its current growth stage**. Flowering mustard is
    about 0 °C, while tillering wheat tolerates about −6 °C. The result is one of
    SEVERE, WARNING, WATCH or SAFE, plus a 0–100 score.
-3. **Personal Hindi advice.** Amazon Bedrock (Nova Lite) writes a short message
-   from that field's facts. It may only recommend the safe actions for that risk
-   level, never chemicals. Fixed Hindi templates take over if the model fails, so an
-   alert always goes out.
+3. **Personal Hindi advice, safe by design.** The actions come from a fixed list per
+   risk level and crop: light irrigation first, smoke only on SEVERE nights and timed to
+   the three hours before the coldest hour (never stubble), covers only for nurseries,
+   never chemicals. Fixed Hindi templates turn that into the message, so an alert always
+   goes out. Amazon Bedrock (Nova Lite) is wired in to rephrase it warmly, and may only use
+   those facts and actions.
 4. **Voice.** Amazon Polly (Kajal, Hindi neural) reads the message aloud. Many
    farmers prefer listening to reading.
 5. **Delivery and history.** Amazon SNS sends the alert. DynamoDB keeps the fields and
@@ -61,11 +63,11 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
    Each farmer's email gets its own SNS subscription filtered to their `farmer_id`. The bot
    token and webhook secret are kept encrypted in AWS Systems Manager Parameter Store, and the
    public API never shows contacts or chat IDs.
-   **WhatsApp** is built and connected too (WhatsApp Cloud API: voice note inside the 24-hour
-   window, an approved Hindi template with a **सुनें** button outside it). Paala receives
-   WhatsApp messages and answers them, but Meta delivers business messages only after it
-   verifies the business, which needs a registered-business document. Until then, *Send on
-   WhatsApp* opens WhatsApp with the alert ready to send.
+   **WhatsApp** is built and tested too (WhatsApp Cloud API: voice note inside the 24-hour
+   window, an approved Hindi template with a **सुनें** button outside it, and answers to the
+   farmer's WhatsApp messages). Meta delivers business messages only after it verifies the
+   business, which needs a registered-business document, so it is switched off on the live
+   demo. Until then, *Send on WhatsApp* opens WhatsApp with the alert ready to send.
 9. **Dashboard** for the FPO or KVK officer: a topographic or satellite map with every
    field, a list sorted by risk, a season ruler showing each crop's stage, the night's
    temperature curve against the crop's damage limit, the reasons for the risk, the
@@ -73,20 +75,21 @@ is at risk tonight, with a Hindi voice message saying exactly what to do.**
 
 **Replay of a real frost night.** The same pipeline can run on any past night
 from the historical weather archive. Our demo replays **11–12 January 2026**, last
-winter's coldest night across our demo farms. Paala flags flowering chickpea at
-Sri Ganganagar (crop about −1.9 °C against a 2 °C limit) and pod-filling mustard at
-Hisar as SEVERE, and tillering wheat at Bathinda as SAFE. That is the crop-stage
-logic at work.
+winter's coldest night across our demo farms. At Hisar the forecast air
+temperature never went below 3.2 °C, but under a clear, calm sky Paala estimates the
+pod-filling mustard at about −0.8 °C by 4 AM, below its 0 °C limit: SEVERE. A weather
+app would have shown 3 °C. Tillering wheat at Bathinda, which tolerates about −6 °C, stays
+SAFE on the same night. That is the crop-stage logic at work.
 
 ## Where AWS fits
 
 | Service | What it does in Paala |
 |---|---|
-| **Amazon EventBridge** | Starts the frost scan every day at 5 PM IST |
+| **Amazon EventBridge** (schedule rule) | Starts the frost scan every day at 5 PM IST |
 | **AWS Lambda** | Runs the scan (forecast → risk → advice → voice → alert) and the dashboard API |
-| **Amazon Bedrock (Nova Lite)** | Writes each farmer's Hindi advice and answers their questions, using only facts about their field |
+| **Amazon Bedrock (Nova Lite)** | Rephrases each farmer's Hindi advice and answers their questions, using only facts about their field (wired in; pending account enablement, see below) |
 | **Amazon Polly** | Hindi neural voice for alerts and answers |
-| **Amazon Transcribe** | Turns the farmer's spoken Hindi question into text |
+| **Amazon Transcribe** | Turns the farmer's spoken Hindi question into text (wired in; pending account enablement, see below) |
 | **Amazon S3** | Stores voice notes and question audio (deleted after 14 days) |
 | **AWS Systems Manager Parameter Store** | Keeps the Telegram bot token and the WhatsApp Cloud API keys encrypted |
 | **Amazon SNS** | Delivers the alert by email; each farmer's subscription has a filter policy so they only get their own |

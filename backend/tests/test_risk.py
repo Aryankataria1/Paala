@@ -22,8 +22,15 @@ class RiskTests(unittest.TestCase):
         self.assertEqual(set(why), {"clear_sky", "calm_wind", "dry_air"})
 
     def test_cloudy_windy_night_stays_warmer(self):
-        est, _ = canopy_estimate(hour(5, cloud=90, wind=20, dew=4))
-        self.assertEqual(est, 4.0)
+        est, why = canopy_estimate(hour(5, cloud=90, wind=20, dew=4))
+        self.assertEqual(est, 4.7)
+        self.assertEqual(why, ["overcast"])
+
+    def test_overcast_calm_foggy_hour_gets_no_calm_wind_cooling(self):
+        # 11-12 Jan 2026 at Sri Ganganagar: 100% cloud, fog (dew point = air), calm
+        est, why = canopy_estimate(hour(0.1, cloud=100, wind=4.2, dew=0.1))
+        self.assertEqual(est, -0.2)
+        self.assertNotIn("calm_wind", why)
 
     def test_flowering_mustard_severe_on_frosty_night(self):
         r = assess([hour(3), hour(8, time="2026-12-17T20:00")], "mustard", "flowering")

@@ -58,7 +58,7 @@ $env:WA_TOKEN = $token; $env:WA_WABA_ID = $wabaId
 try { python (Join-Path $Root "backend\scripts\wa_template.py") } finally { Remove-Item Env:WA_TOKEN, Env:WA_WABA_ID -ErrorAction SilentlyContinue }
 
 Write-Host "`n==> Redeploying Paala with WhatsApp switched on" -ForegroundColor Cyan
-& (Join-Path $Root "deploy.ps1") -SkipScan -Region $Region
+& (Join-Path $Root "deploy.ps1") -SkipScan -WhatsApp -Region $Region
 
 $hook = (& aws.exe cloudformation describe-stacks --stack-name paala --region $Region --query "Stacks[0].Outputs[?OutputKey=='WhatsAppWebhookUrl'].OutputValue" --output text).Trim()
 Write-Host "`n==> Last step, in the Meta dashboard (WhatsApp > Configuration > Webhook > Edit):" -ForegroundColor Yellow

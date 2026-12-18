@@ -24,7 +24,7 @@ Parameters:
   WhatsAppPhoneNumberId:
     Type: String
     Default: ""
-    Description: Meta WhatsApp Cloud API phone number ID (empty = WhatsApp off). Token and secrets live in SSM /paala/whatsapp/*
+    Description: Meta WhatsApp Cloud API phone number ID (empty or off = WhatsApp off). Token and secrets live in SSM /paala/whatsapp/*
   WhatsAppTemplate:
     Type: String
     Default: paala_frost_alert
@@ -58,6 +58,9 @@ Resources:
   PaalaHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefaultRouteSettings:   # public demo API: cap bursts of requests
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
       CorsConfiguration:
         AllowOrigins: ["*"]
         AllowMethods: [GET, POST]
@@ -171,7 +174,6 @@ Resources:
         WhatsAppVerify: {Type: HttpApi, Properties: {Path: /whatsapp, Method: GET, ApiId: !Ref PaalaHttpApi}}
         WhatsAppWebhook: {Type: HttpApi, Properties: {Path: /whatsapp, Method: POST, ApiId: !Ref PaalaHttpApi}}
         WhatsAppSend: {Type: HttpApi, Properties: {Path: /whatsapp/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
-        TwilioWebhook: {Type: HttpApi, Properties: {Path: /whatsapp/twilio, Method: POST, ApiId: !Ref PaalaHttpApi}}
         TelegramWebhook: {Type: HttpApi, Properties: {Path: /telegram, Method: POST, ApiId: !Ref PaalaHttpApi}}
         TelegramSend: {Type: HttpApi, Properties: {Path: /telegram/send, Method: POST, ApiId: !Ref PaalaHttpApi}}
 

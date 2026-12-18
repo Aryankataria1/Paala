@@ -3,6 +3,8 @@ const params = new URLSearchParams(location.search);
 const farmerId = params.get("id");
 const nightParam = params.get("night") === "demo" ? "demo" : "tonight";
 const MONTH_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
+// 'चना' -> 'चने' before 'की'
+const ofHi = (w) => (w.endsWith("ना") ? w.slice(0, -2) + "ने" : w);
 const dateHi = (d) => `${d.getDate()} ${MONTH_HI[d.getMonth()]}`;
 
 const HEAD = {
@@ -46,7 +48,7 @@ function render(r) {
   $("#fBody").innerHTML = `
     <section class="f-hello">
       <h1>${esc(f.name)} जी, नमस्ते</h1>
-      <p>${esc(f.village)} · ${esc(k.crop_hi)} की फसल · ${stageLine}</p>
+      <p>${esc(f.village)} · ${esc(ofHi(k.crop_hi))} की फसल · ${stageLine}</p>
     </section>
 
     <section class="f-status lv-${k.level}">
@@ -75,13 +77,15 @@ function render(r) {
       <div class="chat-root"></div>
     </section>`;
 
-  $(".listen").onclick = () => speak(r.advice.text, r.audio_url);
+  const listen = $(".listen");
+  listen.onclick = () => speak(r.advice.text, r.audio_url, { btn: listen, refresh: async () =>
+    (r.audio_url = (await getJSON(`/farmer?id=${encodeURIComponent(farmerId)}&night=${nightParam}`)).audio_url) });
   mountChat($(".chat-root"), farmerId, () => nightParam);
 }
 
 function hourHi(iso) {
   const h = +iso.slice(11, 13);
-  const part = h >= 4 && h < 12 ? "सुबह" : h < 16 ? "दोपहर" : h < 20 ? "शाम" : "रात";
+  const part = h >= 4 && h < 12 ? "सुबह" : h >= 12 && h < 16 ? "दोपहर" : h >= 16 && h < 20 ? "शाम" : "रात";
   return `${part} ${h % 12 || 12} बजे`;
 }
 

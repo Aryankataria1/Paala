@@ -29,24 +29,84 @@ const postJSON = (path, body) => getJSON(path, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 });
 
-// ---------- voice out: Polly mp3 when deployed, browser voice locally ----------
-let currentAudio = null;
-function speak(text, audioUrl) {
+// ---------- voice out: Amazon Polly; the browser's Hindi voice only as a last resort ----------
+// speak(text, audioUrl, {btn, refresh}): a second tap on the same button stops it.
+// `refresh()` fetches a fresh Polly link (links expire after an hour, and fields shown in
+// a list may not have one yet), so a Listen button never goes silent.
+let currentAudio = null, currentBtn = null;
+
+function setBtn(btn, state) {
+  if (!btn) return;
+  if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+  const hi = document.documentElement.lang === "hi";
+  btn.classList.toggle("is-playing", state !== "idle");
+  btn.innerHTML = state === "loading" ? (hi ? "… आवाज़ आ रही है" : "… loading voice")
+    : state === "playing" ? (hi ? "■ रोकें" : "■ Stop") : btn.dataset.label;
+}
+
+function playUrl(url, btn) {
+  const audio = new Audio(url);
+  currentAudio = audio;
+  audio.onended = () => { if (currentAudio === audio) stopSpeaking(); };
+  return audio.play().then(() => {
+    if (currentAudio !== audio) audio.pause();  // stopped while it was loading
+    else setBtn(btn, "playing");
+  });
+}
+
+async function speak(text, audioUrl, opts = {}) {
+  const { btn = null, refresh = null } = opts;
+  if (btn && btn === currentBtn) { stopSpeaking(); return; }
   stopSpeaking();
-  if (audioUrl) {
-    currentAudio = new Audio(audioUrl);
-    return currentAudio.play();
+  currentBtn = btn;
+  setBtn(btn, "loading");
+  let url = audioUrl, refreshed = false;
+  while (true) {
+    if (!url && refresh && !refreshed) {
+      refreshed = true;
+      url = await refresh().catch(() => null);
+    }
+    if (!url || currentBtn !== btn) break;
+    try { await playUrl(url, btn); return; } catch (e) { url = null; }
+  }
+  if (currentBtn !== btn) return;  // stopped meanwhile
+  // On the live site only Amazon Polly speaks: the browser's own Hindi voice is robotic,
+  // so it is used only for local previews without AWS.
+  if (window.PAALA_AWS_TRANSCRIBE) { voiceFailed(btn); return; }
+  browserVoice(text, btn);
+}
+
+function voiceFailed(btn) {
+  currentBtn = null;
+  setBtn(btn, "idle");
+  if (!btn) return;
+  const hi = document.documentElement.lang === "hi";
+  btn.innerHTML = hi ? "↻ आवाज़ नहीं चली, फिर दबाएं" : "↻ Voice didn't start, tap again";
+  setTimeout(() => { if (!btn.classList.contains("is-playing")) btn.innerHTML = btn.dataset.label; }, 4000);
+}
+
+async function browserVoice(text, btn) {
+  if (!window.speechSynthesis) { setBtn(btn, "idle"); return; }
+  let voices = speechSynthesis.getVoices();
+  if (!voices.length) {  // Chrome loads the voice list after the page
+    await new Promise((ok) => { speechSynthesis.onvoiceschanged = ok; setTimeout(ok, 1000); });
+    voices = speechSynthesis.getVoices();
   }
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "hi-IN";
-  u.rate = 0.95;
-  const v = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("hi"));
+  u.rate = 0.9;
+  const v = voices.find((x) => x.lang.toLowerCase().startsWith("hi"));
   if (v) u.voice = v;
+  u.onend = u.onerror = () => { if (currentBtn === btn) stopSpeaking(); };
+  setBtn(btn, "playing");
   speechSynthesis.speak(u);
 }
+
 function stopSpeaking() {
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
+  setBtn(currentBtn, "idle");
+  currentBtn = null;
 }
 
 // ---------- voice in: Amazon Transcribe when the account has it, else the browser ----------
@@ -103,7 +163,7 @@ async function recordAndTranscribe(mic, onText, onStatus) {
 }
 
 // ---------- Ask Paala: one chat widget for both pages ----------
-const SUGGESTIONS = ["क्या आज रात सिंचाई करूं?", "कल रात पाला पड़ेगा?", "फसल की अवस्था क्या है?", "धुआं कब करना है?"];
+const SUGGESTIONS = ["क्या आज रात सिंचाई करूं?", "कल रात पाला पड़ेगा?", "फसल की अवस्था क्या है?", "आज रात तापमान कितना जाएगा?"];
 
 function mountChat(root, farmerId, getNight) {
   root.innerHTML = `
@@ -140,8 +200,9 @@ function mountChat(root, farmerId, getNight) {
       const { answer: a } = await postJSON("/ask", { farmer_id: farmerId, question, night: getNight() });
       wait.innerHTML = `${esc(a.text)}<small>${a.source === "bedrock" ? "Amazon Bedrock" : "Paala"}${a.audio_url ? " · voice: Amazon Polly" : ""}
         <button type="button" class="replay" aria-label="Play again">▶</button></small>`;
-      $(".replay", wait).onclick = () => speak(a.text, a.audio_url);
-      speak(a.text, a.audio_url);
+      const replay = $(".replay", wait);
+      replay.onclick = () => speak(a.text, a.audio_url, { btn: replay });
+      speak(a.text, a.audio_url, { btn: replay });
     } catch (e) {
       wait.textContent = `माफ़ कीजिए, जवाब नहीं मिल पाया (${e.message})`;
     }

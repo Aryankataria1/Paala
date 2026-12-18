@@ -32,4 +32,4 @@ aws lambda invoke --function-name $fn --payload "fileb://$payload" --region $Reg
 if ($LASTEXITCODE -ne 0) { throw "Lambda invoke failed" }
 $r = Get-Content $out -Raw | ConvertFrom-Json
 Write-Host "Night $($r.night): $($r.scanned) fields checked, $($r.alerts_sent) alerts sent, $($r.errors) errors."
-Write-Host "Check your inbox for 'Paala: ... frost alert' emails (voice links work for about 1 hour)."
+Write-Host "Check your inbox for 'Paala: ... frost alert' emails (each links to the farmer's page, which plays the Polly voice)."

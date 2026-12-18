@@ -2,7 +2,7 @@
 
 > Built by **Aryan Kataria** for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour, with AWS Builder Center).
 >
-> **Live dashboard:** https://main.d1atticl6qewds.amplifyapp.com · **Frost-night demo:** [https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006](https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f006) · **Demo video:** _coming soon_
+> **Live dashboard:** https://main.d1atticl6qewds.amplifyapp.com · **Frost-night demo:** [https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f003](https://main.d1atticl6qewds.amplifyapp.com/?night=demo&field=f003) · **Demo video:** _coming soon_
 
 Every December and January, ground frost (*paala*) damages mustard, potato,
 chickpea, wheat and vegetable crops across Punjab, Haryana, UP and Rajasthan. The
@@ -24,11 +24,11 @@ voice message** saying what to do and when.
 
 | AWS service | Role |
 |---|---|
-| EventBridge Scheduler | Daily 5 PM IST scan |
+| EventBridge (schedule rule) | Daily 5 PM IST scan |
 | Lambda | Scan pipeline + dashboard API |
-| Bedrock (Amazon Nova Lite) | Writes the farmer's Hindi advice from facts and allowed actions |
+| Bedrock (Amazon Nova Lite) | Rephrases the Hindi advice and answers questions from the field's facts and allowed actions. *Wired in; waiting for AWS to enable it on this account, so the live site uses the fixed Hindi templates.* |
 | Polly | Hindi neural voice for alerts and answers |
-| Transcribe | Farmer's spoken Hindi question → text |
+| Transcribe | Farmer's spoken Hindi question → text. *Wired in; waiting for AWS to enable it, so the live site uses the browser's speech recognition.* |
 | S3 | Voice notes (14-day lifecycle) |
 | SNS | Alert delivery |
 | DynamoDB | Registered fields, alert history |
@@ -44,6 +44,9 @@ hour from 6 PM to 9 AM we estimate:
 ```
 canopy ≈ air_temp − (1 + 2·clear_sky + 1·calm_wind + 0.5·dry_air)
 ```
+
+Under an overcast sky or fog (cloud cover above 80 %) the clouds send heat back
+down, so the estimate stays within 0.3 °C of the air temperature.
 
 We also take the model's surface temperature if it is colder. The night's
 coldest canopy estimate is then compared with the **critical temperature for that
@@ -82,15 +85,16 @@ the days since sowing. Chickpea sown on 25 Oct is *vegetative* on 18 Dec and tur
 - **Telegram, automatically, as a voice note (live):** the farmer opens their Paala link
   (`t.me/Paala_frost_bot?start=<field id>`) once and taps Start. From then on, every evening
   at 5 PM an at-risk field's farmer gets the Hindi alert as text **and a Polly voice note**,
-  with buttons for the common follow-ups (❄️ कल रात पाला? · 💧 सिंचाई करूं? · 🔥 धुआं कब करें? ·
+  with buttons for the common follow-ups (❄️ कल रात पाला? · 💧 सिंचाई करूं? · 🌡️ कितनी ठंड होगी? ·
   🌱 फसल की अवस्था). They can also type or speak a question and get a spoken answer about their
   own field. On nights without a frost warning they still get one short line at 5 PM
   (🟢 no frost tonight, with the expected low), so they know Paala is watching.
   `/demo` replays the 11 Jan 2026 frost night. Try it: **[@Paala_frost_bot](https://t.me/Paala_frost_bot)**.
 - **WhatsApp (built, awaiting Meta business verification):** the same alerts through the
   WhatsApp Cloud API: the text and voice note inside WhatsApp's 24-hour window, otherwise an
-  approved Hindi template with a **सुनें** button. Paala receives WhatsApp messages and
-  answers them; Meta delivers business messages only after it verifies the business, so for
+  approved Hindi template with a **सुनें** button, and answers to the farmer's WhatsApp
+  messages. Meta delivers business messages only after it verifies the business, so it is
+  switched off on the live demo (`deploy.ps1 -WhatsApp` turns it on) and for
   now *Send on WhatsApp* opens WhatsApp with the message ready to send. See
   [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md).
 - Contacts can be added or changed later from the field's panel. The public API only
@@ -128,8 +132,8 @@ python scripts/run_local.py --night demo  # replay last winter's frost night (11
 python scripts/serve_local.py             # dashboard at http://localhost:8787
 ```
 
-Demo deep links: `http://localhost:8787/?night=demo&field=f006` opens the frost replay
-on the Sri Ganganagar chickpea field. Add `&ask=धुआं कब करना है?` to ask a question.
+Demo deep links: `http://localhost:8787/?night=demo&field=f003` opens the frost replay
+on the Hisar mustard field. Add `&ask=कल रात पाला पड़ेगा?` to ask a question.
 
 The dashboard's **Replay** tab runs the same pipeline on the real weather of
 11–12 January 2026 (Open-Meteo historical archive), last winter's coldest night
@@ -152,7 +156,7 @@ The script:
 4. runs the frost scan for the 11–12 Jan 2026 replay night (Bedrock, Polly and SNS)
 5. smoke-tests the live API and prints the dashboard link
 
-Confirm the SNS subscription email to receive alerts. Add `-SkipScan` to update the code or dashboard without sending alert emails. Bedrock is called on demand in
+Confirm the SNS subscription email to receive alerts. Add `-SkipScan` to update the code or dashboard without sending alert emails. WhatsApp alerts through the Cloud API are off unless you add `-WhatsApp`; without it the dashboard opens WhatsApp with the alert ready to send. Bedrock is called on demand in
 `us-east-1` (Amazon Nova Lite). Re-running the script updates the same stack and app.
 
 ### Send fresh demo alerts
