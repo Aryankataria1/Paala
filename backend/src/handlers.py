@@ -591,8 +591,9 @@ def api(event, context):
             return _resp(200, {"text": transcribe_audio(body or {})})
         except (KeyError, ValueError) as e:
             return _resp(400, {"error": str(e)})
-        except Exception as e:
-            return _resp(502, {"error": str(e)})
+        except Exception as e:  # details go to the logs, not to the visitor
+            print(f"transcribe failed: {e}")
+            return _resp(502, {"error": "voice input is not available right now"})
 
     status, out = route(path, q, lambda: _from_ddb(FIELDS.scan()["Items"]), body,
                         save_field=lambda f: FIELDS.put_item(Item=_to_ddb(f)),

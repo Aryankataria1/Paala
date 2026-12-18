@@ -139,8 +139,10 @@ async function select(id, animate = true) {
       <h2><span lang="hi">${esc(f.name)}</span></h2>
       <p class="d-place"><span lang="hi">${esc(f.village)}</span>${f.district ? `, ${esc(f.district)}` : ""}${f.state ? `, ${esc(f.state)}` : ""}
         · <span class="mono">${(+f.lat).toFixed(3)}°N ${(+f.lon).toFixed(3)}°E</span></p>
-      <p class="manage"><button class="link-btn edit-field">Edit field</button>
-        <button class="link-btn danger del-field">Remove field</button></p>
+      ${f.demo
+        ? '<p class="manage muted small">Demo farm: kept as is for the walkthrough. Register your own field to try editing.</p>'
+        : `<p class="manage"><button class="link-btn edit-field">Edit field</button>
+        <button class="link-btn danger del-field">Remove field</button></p>`}
     </header>
 
     <section class="d-sec">
@@ -193,8 +195,10 @@ async function select(id, animate = true) {
     </section>`;
 
   $(".x", d).onclick = closeDetail;
-  $(".edit-field", d).onclick = asOfficer(() => openAdd(f));
-  $(".del-field", d).onclick = () => removeField(f);
+  if (!f.demo) {
+    $(".edit-field", d).onclick = asOfficer(() => openAdd(f));
+    $(".del-field", d).onclick = () => removeField(f);
+  }
   const play = $(".play", d);
   play.onclick = () => speak(r.advice.text, r.audio_url, { btn: play, refresh: async () =>
     (r.audio_url = (await getJSON(`/farmer?id=${encodeURIComponent(f.farmer_id)}&night=${currentNight}`)).audio_url) });

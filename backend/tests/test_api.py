@@ -71,6 +71,15 @@ class EditDeleteFieldTests(unittest.TestCase):
         self.assertEqual(self.post("/fields/delete", {"farmer_id": "f1"}), (200, {"deleted": "f1"}))
         self.assertEqual(self.deleted, ["f1"])
 
+    def test_demo_farms_cannot_be_edited_or_removed(self):
+        demo = {**self.STORED, "farmer_id": "f003"}
+        for path in ("/fields/edit", "/fields/delete"):
+            status, _ = route(path, {}, lambda: [demo], {**demo},
+                              save_field=self.saved.append, delete_field=self.deleted.append)
+            self.assertEqual(status, 403)
+        self.assertEqual((self.saved, self.deleted), ([], []))
+        self.assertTrue(route("/fields", {}, lambda: [demo])[1][0]["demo"])
+
     def test_unknown_field_is_404(self):
         self.assertEqual(self.post("/fields/delete", {"farmer_id": "nope"})[0], 404)
         self.assertEqual(self.deleted, [])

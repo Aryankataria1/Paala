@@ -108,7 +108,9 @@ Anyone with the link can view the bulletin, replay the frost night, open a farme
 ask Paala. Everything that changes data or reveals a phone number (registering, editing or
 removing a field, changing contacts, sending an alert) needs an **officer sign-in**. API
 Gateway checks the Amazon Cognito token itself before the Lambda runs, so the rule holds
-even for someone calling the API directly. Officer accounts are created by an admin only:
+even for someone calling the API directly. The seven demo farms are locked (no edit or
+remove), so a judge with a login can't break the walkthrough for the next one; register a
+field of your own to try editing. Officer accounts are created by an admin only:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\create-officer.ps1 -Email officer@example.com

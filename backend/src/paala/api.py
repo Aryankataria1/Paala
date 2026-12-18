@@ -71,7 +71,14 @@ def public(farmer: dict) -> dict:
         f["phone_masked"] = mask_phone(farmer["phone"])
     if farmer.get("email"):
         f["email_masked"] = mask_email(farmer["email"])
+    if farmer.get("farmer_id") in DEMO_FIELDS:
+        f["demo"] = True
     return f
+
+
+# The seven demo farms the README, video and judges rely on. They can't be edited or removed
+# from the dashboard (deploy.ps1 also resets their details); officers try both on their own fields.
+DEMO_FIELDS = {f"f00{i}" for i in range(1, 8)}
 
 
 def field_details(body: dict) -> dict:
@@ -158,6 +165,8 @@ def route(path: str, q: dict, load_fields, body: dict | None = None,
             farmer = _find(load_fields, body.get("farmer_id"))
             if farmer is None:
                 return 404, {"error": "unknown farmer"}
+            if farmer["farmer_id"] in DEMO_FIELDS:
+                return 403, {"error": "this is a demo farm; register your own field to try editing or removing"}
             if path == "/fields/delete":
                 delete_field(farmer["farmer_id"])
                 return 200, {"deleted": farmer["farmer_id"]}
