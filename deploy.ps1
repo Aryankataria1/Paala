@@ -83,9 +83,22 @@ window.PAALA_API = "$Api";
 window.PAALA_AWS_TRANSCRIBE = true;
 window.PAALA_COGNITO = { region: "$Region", clientId: "$($outputs["OfficerPoolClientId"])" };
 "@
+# Pages change with every deploy and are shared as links with ?night=demo&field=…, which the
+# CDN would otherwise keep for a long time: let it keep any file for at most a minute.
+$headers = Join-Path $site "customHttp.yml"   # read by Amplify from the deployed files
+@"
+customHeaders:
+  - pattern: '**'
+    headers:
+      - key: Cache-Control
+        value: 'public, max-age=0, s-maxage=60, must-revalidate'
+"@ | Set-Content -Encoding ascii $headers
+Invoke-Aws amplify update-app --app-id $app.appId --custom-headers "file://$headers" | Out-Null
+
 $zip = Join-Path $Work "site.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path (Join-Path $site "*") -DestinationPath $zip
+
 
 $branches = (Invoke-Aws amplify list-branches --app-id $app.appId).branches
 if (-not ($branches | Where-Object { $_.branchName -eq "main" })) { Invoke-Aws amplify create-branch --app-id $app.appId --branch-name main | Out-Null }
