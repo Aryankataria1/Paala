@@ -1,110 +1,103 @@
-# Demo video script: under 3:00
+# Demo video script: 2:55, in the form's four sections
 
-Record at 1920×1080 with OBS or the Windows Game Bar (Win + Alt + R). Use the browser at
-100% zoom with the dashboard full screen. Speak slowly. **Every AWS claim must be visible
-on screen, and only say what the screen shows.** Upload to YouTube as *Unlisted*, then
-open the link in a signed-out (incognito) window to check it.
+The submission form asks the video to cover, in at most 3 minutes:
+**About the project · Tech stack and architecture · How you have used AWS · Learning and growth.**
+This script follows those four headings in that order. Put a 2-second title card at the
+start of each section (e.g. "2 · Tech stack and architecture") so judges can tick them off.
 
-**Add English subtitles over every Hindi voice clip** (YouTube Studio → Subtitles, or burn
-them in). Most judges don't speak Hindi, and Polly reading Hindi means nothing to them
-without them. Don't say "Bedrock" or "Transcribe" unless they actually run on the account
-by the time you record.
+Record at 1920×1080 with OBS or the Windows Game Bar (Win + Alt + R), browser at 100% zoom.
+Speak slowly. Only claim what the screen shows. Add English subtitles over the Hindi voice
+clips (YouTube Studio → Subtitles). Don't say "Bedrock" or "Transcribe": they aren't enabled
+on the account. Upload as **Unlisted**, then open the link in an incognito window to check.
 
 Live site: https://main.d1atticl6qewds.amplifyapp.com/index.html
 
 ---
 
-### 0:00–0:20 · The problem (one farmer, one night)
-**Screen:** a photo of a mustard field in flower, then a frost-damaged one (photos you have
-the rights to, such as Wikimedia Commons with credit), then the Paala masthead.
+## 1 · About the project (0:00–1:15)
 
-> "Every December and January, on clear and still nights, ground frost, *paala*, can
-> wipe out a flowering crop in one night. Farmers *can* save it with a light irrigation
-> in the evening, but only if they know **by evening**. A weather app says '3 degrees'.
-> On a clear, calm night the crop itself can be below zero."
+### 0:00–0:15 · The problem
+**Screen:** title card "Paala (पाला) – frost alerts for farmers", then the dashboard masthead.
 
-### 0:20–0:45 · Register once
-**Screen:** click *Officer sign-in* (top left) and sign in (Amazon Cognito). Sign in once
-before recording if you want to skip this; the bar then shows *Officer: your email*.
-**Screen:** *+ Register a field*. Type a name and a WhatsApp number. Choose **Punjab**, type
-"Raik" and pick **Raikot, Ludhiana district** from the dropdown (the map jumps there).
-Crop: Mustard. Sowing date: about six weeks ago. Point at the line under it: *"Today:
-flowering (day 46)…"*. Save.
+> "Every winter in North India, ground frost, *paala*, can destroy a flowering mustard or
+> chickpea crop in one clear, still night. A light irrigation in the evening saves it, but
+> only if the farmer knows by 5 PM. A weather app says 3 degrees; at crop level, on a clear
+> calm night, it can be below zero."
 
-> "An FPO or KVK officer signs in, and registers a farmer once: name, WhatsApp number, the village from
-> this list, the crop and the day it was sown. Paala never asks for the growth stage. It
-> works it out every night from the sowing date."
+### 0:15–0:45 · Why this crop, why tonight
+**Screen:** click *Replay · 11 Jan 2026 frost*. Fields turn red. Click **Rameshwar, Hisar**:
+the stamp, then the chart.
 
-### 0:45–1:15 · Why this crop, why tonight
-**Screen:** click *Replay · 11 Jan 2026 frost*. Three fields turn red. Click **रामेश्वर,
-Hisar**: the stamp, the season ruler, then the chart.
+> "This is the real weather of 11 January 2026. The dotted line is air temperature: it never
+> drops below 3 degrees. The red line is Paala's crop-level estimate, colder because the sky
+> is clear and the air is calm. It crosses Rameshwar's damage line at 4 AM, so SEVERE.
+> Paala knows his crop is filling pods because it works out the growth stage from the sowing
+> date he gave once. Wheat nearby tolerates minus 6, so no false alarm there."
 
-> "This is the real weather of 11 January 2026, last winter's coldest night. Rameshwar's
-> mustard is filling its pods, and it is damaged below zero. The dotted line is the air
-> temperature: it never goes below 3 degrees, so a weather app would say 'cold, but no
-> frost'. The red line is Paala's estimate at crop level, colder because the sky is clear
-> and the air is calm. It crosses the damage line at 4 AM, so SEVERE.
-> Sukhwinder's wheat in Bathinda saw the same cold, but tillering wheat tolerates minus 6,
-> so no false alarm."
+### 0:45–1:15 · It reaches the farmer, and he can ask back
+**Phone (the strongest shot, give it time):** in the Paala Telegram bot, the alert arrives as
+Hindi text and a **voice note**; play 5 seconds of it. Tap **❄️ कल रात पाला?** and the
+spoken answer comes back. Flash the alert email for 2 seconds.
 
-Optional, 5 seconds: on the *Tonight* tab, Hardev's chickpea at Sri Ganganagar says
-**vegetative, flowering in about 6 days**: "From that night, his frost limit rises by 4
-degrees on its own."
+> "At 5 PM he gets this on Telegram, in Hindi, in his name, as a voice note, because many
+> farmers don't read comfortably. He can tap or type a question about his own field and
+> hears the answer. On safe nights he still gets one short line, so he knows Paala is
+> watching. Alerts also go by email."
 
-### 1:15–1:40 · The alert reaches the farmer
-**Screen:** the *Next five nights* strip, then the Hindi message (with subtitles). Press
-**▶ Listen**: the label under the message says *voice by Amazon Polly*. Then cut to your
-**phone**: in the Paala Telegram bot, the alert arrives as text and a **voice note**; play it
-(click *Send Telegram voice alert* on the dashboard, or send `/demo` to the bot, just
-before). Give this shot about 20 seconds: it is the strongest moment. Briefly show the
-**alert email** too.
+## 2 · Tech stack and architecture (1:15–1:45)
 
-> "At 5 PM Rameshwar gets this in Hindi, in his name: water the field this evening, and
-> what to do before 4 AM, read aloud by Amazon Polly. It arrives on his phone as a
-> Telegram voice note, and by email through Amazon SNS, linking to his own page."
+**Screen:** `docs/architecture.svg` full screen (open it from the GitHub repo). Point at
+each part as you say it.
 
-### 1:40–2:10 · The farmer asks back (Telegram + the farmer's page)
-**Phone first:** in the bot, tap **❄️ कल रात पाला?**; a spoken answer comes back. Then:
-**Screen:** click *Farmer's page ↗* (or open it on your phone). Show the big status, then
-tap the mic and say *"कल रात पाला पड़ेगा?"* (Will there be frost tomorrow night?). The
-answer appears and is spoken. Then tap *"फसल की अवस्था क्या है?"*.
+> "The stack: a Python 3.13 backend with no external libraries, a plain HTML and JavaScript
+> dashboard with a Leaflet map, free Open-Meteo forecasts, and the Telegram Bot API.
+> Two flows. Every evening a scheduled job reads each field's forecast, estimates crop-level
+> temperature from cloud, wind and humidity, compares it with that crop's limit at today's
+> growth stage, then voices and sends the alert. The second flow is the dashboard and the
+> farmer's questions, served through an API."
 
-> "This page is for Rameshwar, on his phone, in Hindi. He can ask by voice about his own
-> field: tomorrow night, his crop's stage, whether to water. Paala answers and speaks the
-> reply. For anything else, the free Kisan Call Centre is one tap away."
+## 3 · How I used AWS (1:45–2:30)
 
-**If Bedrock and Transcribe are enabled by then** (the chat label says *Amazon Bedrock*),
-add: *"Amazon Transcribe understands his Hindi and Bedrock writes the answer."*
-
-### 2:10–2:40 · Built on AWS (show it, don't just say it)
-**Screen:** the architecture diagram for 5 seconds, then quick cuts (about 3 seconds each)
-in the AWS console, region ap-south-1:
+**Screen:** quick cuts, about 4 seconds each, in the AWS console, region **ap-south-1**:
 1. **EventBridge** rule `cron(30 11 * * ? *)`, "5 PM IST"
-2. **Lambda** `NightlyScanFunction`, Monitor tab, then CloudWatch logs from a run
-3. **DynamoDB** fields table (a farmer with `sowing_date`) and alerts table
-4. **S3** bucket, `alerts/…mp3` voice files
-5. **SNS** topic with subscriptions, one with a `farmer_id` filter policy
-6. **Amplify** app with its live URL
-7. **Cognito** user pool `paala-officers` (one officer account)
+2. **Lambda** `NightlyScanFunction` → Monitor → a CloudWatch log line like
+   `"alerts_sent": …, "daily_sent": …`
+3. **Amazon Polly** → the S3 bucket with `alerts/…mp3` voice files
+4. **DynamoDB** fields table (a farmer with `sowing_date`) and the alerts table
+5. **SNS** topic with an email subscription
+6. **API Gateway** HTTP API routes (`/scan`, `/ask`, `/telegram`)
+7. **Amplify** app with the live URL
+8. **Systems Manager Parameter Store**: the Telegram and WhatsApp keys, stored encrypted
+9. (If shown in the app) **Cognito** user pool for officer sign-in
 
-> "Everything is serverless on AWS. EventBridge triggers Lambda every evening. Lambda scores
-> every field, Polly voices the advice, S3 stores it, SNS delivers it to each farmer, and
-> DynamoDB keeps the fields and every alert. The dashboard and the farmer's page run on
-> API Gateway and Amplify. One SAM template deploys it all."
+> "Everything runs serverless on AWS in Mumbai. EventBridge triggers Lambda at 5 PM.
+> Lambda scores every field, Amazon Polly speaks the Hindi advice, S3 stores the voice
+> notes, SNS emails the alerts, and DynamoDB keeps every field and every alert as an audit
+> trail. API Gateway and Lambda serve the dashboard and the Telegram bot, Amplify hosts the
+> site, and secrets live encrypted in Parameter Store. One SAM template deploys all of it."
 
-### 2:40–2:55 · Close
-**Screen:** the map with red pins, then the repo URL and "Aryan Kataria".
+## 4 · Learning and growth (2:30–2:55)
 
-> "Paala: a frost warning that reaches the farmer before the frost does.
-> Built for Winter Hacks on AWS."
+**Screen:** the map with red pins, then the GitHub URL and "Aryan Kataria".
+
+> "What I learned: the useful number isn't the air temperature, it's the crop's temperature
+> and the crop's stage, and that's what makes an alert worth trusting. I learned to build
+> serverless on AWS end to end with SAM. And I learned to design for delivery: WhatsApp
+> voice alerts are built and connected, but Meta has to verify the business first, so I
+> made delivery pluggable and shipped Telegram, which works today.
+> Paala: a frost warning that reaches the farmer before the frost does."
 
 ---
 
-**Before recording:**
-1. `powershell -ExecutionPolicy Bypass -File .\send-demo-alerts.ps1` so fresh alert emails
-   arrive.
-2. Open https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003 for the replay,
-   and https://main.d1atticl6qewds.amplifyapp.com/farmer.html?id=f003&night=demo for the farmer's page.
-3. Allow the microphone in the browser once before recording the voice question.
-4. On your phone, open https://t.me/Paala_frost_bot?start=f003 and tap Start, so the bot is
-   linked to Rameshwar's field (it moves your chat off any other field).
+**Before recording (5 minutes):**
+1. On your phone, open https://t.me/Paala_frost_bot?start=f003 and tap **Start**, so the bot
+   is linked to Rameshwar's field.
+2. Open https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003
+3. Open the AWS console in Mumbai (ap-south-1) with the tabs above ready, in order.
+4. Just before the phone shot, send `/demo` to the bot so the voice note arrives on camera.
+5. Optional: `powershell -ExecutionPolicy Bypass -File .\send-demo-alerts.ps1` for a fresh
+   alert email.
+
+**Easiest way to record:** record the screen parts and the phone part separately (phone:
+its built-in screen recorder), then join them in CapCut. Add the four section title cards
+and the Hindi subtitles there.
