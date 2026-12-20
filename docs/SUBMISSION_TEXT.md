@@ -40,12 +40,10 @@ Paala (पाला = ground frost) warns North Indian farmers by 5 PM when toni
 their crop, in Hindi, with a voice note, and tells them exactly what to do.
 
 In this demo:
-0:00 The problem: one clear night can destroy a flowering mustard or chickpea crop
-0:20 Register once: village from a list, sowing date, phone number
-0:45 Replay of the real frost night of 11–12 January 2026: why this crop, why tonight
-1:15 The Hindi alert: Amazon Polly voice note on Telegram, email via Amazon SNS
-1:40 The farmer's own page: ask by voice about tomorrow night and the crop's stage
-2:10 Built on AWS: EventBridge, Lambda, DynamoDB, S3, Polly, SNS, API Gateway, Cognito, Amplify
+0:00 About the project: one clear night can destroy a flowering crop; replay of the real frost night of 11 January 2026; the Hindi voice alert arriving on Telegram
+1:20 Tech stack and architecture
+1:50 How I used AWS: EventBridge, Lambda, Polly, S3, DynamoDB, SNS, API Gateway, Amplify, Parameter Store
+2:35 Learning and growth
 
 Live: https://main.d1atticl6qewds.amplifyapp.com/index.html
 Code: https://github.com/Aryankataria1/Paala
