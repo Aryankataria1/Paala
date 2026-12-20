@@ -20,7 +20,7 @@ and Amplify, with Bedrock and Transcribe wired in.
 - Repo: https://github.com/Aryankataria1/Paala
 - Live dashboard: https://main.d1atticl6qewds.amplifyapp.com/index.html
 - Frost-night demo: https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003
-- Video: _paste the YouTube link_
+- Video: https://youtu.be/Ewpw2KwZOAI
 - Telegram bot (try it): https://t.me/Paala_frost_bot?start=f003
 - Writeup: https://github.com/Aryankataria1/Paala/blob/main/docs/WRITEUP.md
 
