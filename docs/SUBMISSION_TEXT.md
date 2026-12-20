@@ -24,7 +24,7 @@ and Amplify, with Bedrock and Transcribe wired in.
 - Telegram bot (try it): https://t.me/Paala_frost_bot?start=f003
 - Writeup: https://github.com/Aryankataria1/Paala/blob/main/docs/WRITEUP.md
 
-**Team:** Aryan Kataria (solo)
+**Team:** Aryan Kataria (team leader), Sameer, Om
 
 **AI tools used:** Claude Code (AI coding assistant).
 
@@ -48,5 +48,5 @@ In this demo:
 Live: https://main.d1atticl6qewds.amplifyapp.com/index.html
 Code: https://github.com/Aryankataria1/Paala
 
-Built by Aryan Kataria for WeMakeDevs Winter Hacks 2026 (Bharat Builds Tour, with AWS Builder Center).
+Built by Aryan Kataria, Sameer and Om for WeMakeDevs Winter Hacks 2026 (Bharat Builds Tour, with AWS Builder Center).
 Weather data: Open-Meteo (CC BY 4.0). Demo farmers are fictional.

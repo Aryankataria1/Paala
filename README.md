@@ -1,6 +1,6 @@
 # Paala (पाला) – frost warnings for North Indian farmers
 
-> Built by **Aryan Kataria** for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour, with AWS Builder Center).
+> Built by **Aryan Kataria** (team leader), **Sameer** and **Om** for **WeMakeDevs Winter Hacks 2026** (Bharat Builds Tour, with AWS Builder Center).
 >
 > **Live dashboard:** https://main.d1atticl6qewds.amplifyapp.com/index.html · **Frost-night demo:** [https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003](https://main.d1atticl6qewds.amplifyapp.com/index.html?night=demo&field=f003) · **Demo video:** _coming soon_
 

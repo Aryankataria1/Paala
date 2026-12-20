@@ -3,7 +3,7 @@
 Deadline: **Sunday 20 Dec 2026, midnight IST.** Target: submit by **Sunday 6 PM**.
 Source: wemakedevs.org/aws/winter and its Rules page (last updated 16 Dec 2026).
 
-## Eligibility (solo team: Aryan Kataria)
+## Eligibility (team: Aryan Kataria (lead), Sameer, Om)
 
 - [ ] Registered on WeMakeDevs and **checked in** to Winter Hacks
 - [ ] AWS Builder Center profile created (free, no card needed)
