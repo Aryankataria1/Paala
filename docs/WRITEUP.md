@@ -105,7 +105,7 @@ and one scan per evening covers every registered field.
 ## Honest limits and next steps
 
 - **Bedrock and Transcribe on the live demo.** Both are fully wired in (code, IAM
-  permissions, API routes), but my brand-new AWS account is still waiting for AWS to
+  permissions, API routes), but our brand-new AWS account is still waiting for AWS to
   enable them ("Operation not allowed" / "subscription required"). Until then the live
   site uses Paala's fixed Hindi templates and rule-based answers, and the browser's
   speech recognition for voice questions. The dashboard labels which one answered
@@ -133,5 +133,5 @@ Demo farmers are fictional.
 
 ## AI tools used
 
-I used **Claude Code** (Anthropic) as an AI coding assistant for parts of the code
-and documentation. I reviewed, ran and tested the project myself.
+We used **Claude Code** (Anthropic) as an AI coding assistant for parts of the code
+and documentation. We reviewed, ran and tested the project ourselves.

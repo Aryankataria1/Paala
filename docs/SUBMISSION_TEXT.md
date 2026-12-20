@@ -42,7 +42,7 @@ their crop, in Hindi, with a voice note, and tells them exactly what to do.
 In this demo:
 0:00 About the project: one clear night can destroy a flowering crop; replay of the real frost night of 11 January 2026; the Hindi voice alert arriving on Telegram
 1:20 Tech stack and architecture
-1:50 How I used AWS: EventBridge, Lambda, Polly, S3, DynamoDB, SNS, API Gateway, Amplify, Parameter Store
+1:50 How we used AWS: EventBridge, Lambda, Polly, S3, DynamoDB, SNS, API Gateway, Amplify, Parameter Store
 2:35 Learning and growth
 
 Live: https://main.d1atticl6qewds.amplifyapp.com/index.html
